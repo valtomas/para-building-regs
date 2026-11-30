@@ -23,6 +23,8 @@ card), moves the AI engine to llama.cpp b12611, the first build that reads it, a
 shown under the drawing in the reader, and recrops 19 drawings that took in their neighbour (mostly ADE).
 0.2.10 (27 November) gives the Mac app its icon (the Dock showed Python's) and sets follow-up questions as plain chat
 bubbles.
+0.2.11 (30 November) offers no built-in model on a Mac with less than 16 GB of memory (an 8 GB Mac was offered the 3B,
+which has no room beside macOS) and says to use another engine or an online AI service instead.
 The checks below were left open at 0.2.0. Delete this file when it's empty.
 
 ## Done at the workstation
