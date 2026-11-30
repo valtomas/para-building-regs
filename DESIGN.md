@@ -219,7 +219,7 @@ buttons and pills 999 px, close buttons a 34 px circle. Spacing in multiples of 
   Halo), that line says the memory is shared with them and models run on them from it. Under the rows, before the AI
   engine is downloaded, a tick box "Use the graphics card" says which version will be: for NVIDIA cards (CUDA), for any
   graphics card (Vulkan), or for the processor only if unticked; it isn't shown on a Mac, which has one version. Once
-  the engine is here, a mono line says which version is in use instead. Models too big for this computer are faded with the size line in red. A model no
+  the engine is here, a mono line says which version is in use instead. Models too big for this computer are faded with the size line in red. On a Mac every model needs at least 16 GB; where none fits (an 8 GB Mac), the line above the rows says so and points to an engine on another computer or an online AI service. A model no
   longer offered (`"retired"` in `models.json`) shows only on a computer that has it.
 - **Downloads queue**: pressing Download while another download runs doesn't refuse; the model waits its turn. Its row
   says "Queued" in place of the button, a mono "Next: <names>" line sits under the progress bar, and Cancel stops the
