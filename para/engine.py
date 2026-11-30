@@ -25,6 +25,11 @@ CATALOG_PATH = os.path.join(paths.CODE_DIR, "models.json")
 USER_AGENT = f"{paths.APP_SLUG}/1"
 
 
+# A Mac shares its memory between macOS, the apps and the graphics, and macOS lets the graphics use only part of it:
+# on an 8 GB Mac not even the smallest model has room once the system and a browser are running.
+MAC_MIN_RAM_GB = 16
+
+
 def catalog():
     """models.json: the copy downloaded with an update check if there is one, else the shipped one."""
     for path in (os.path.join(paths.app_dir(), "models.json"), CATALOG_PATH):
@@ -32,10 +37,19 @@ def catalog():
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             if data.get("models"):
-                return data
+                return for_platform(data)
         except (OSError, ValueError):
             continue
     return {"models": [], "llama_cpp": {}}
+
+
+def for_platform(data, mac=None):
+    """The catalogue as it applies here: on a Mac, no model needs less than MAC_MIN_RAM_GB, so the memory shown, the
+    suggestion and the check before starting all say the same."""
+    mac = sys.platform == "darwin" if mac is None else mac
+    if mac:
+        data["models"] = [{**m, "min_ram_gb": max(m.get("min_ram_gb", 0), MAC_MIN_RAM_GB)} for m in data["models"]]
+    return data
 
 
 def _windows_memory():
@@ -1082,6 +1096,12 @@ class Bundled:
             # A load that doesn't fit doesn't fail cleanly: it pushes everything else out of memory, and on some
             # computers the graphics driver has crashed the whole system trying.
             # llama.cpp puts what fits on the graphics card and the rest in system memory, so the two add up.
+            # On a Mac the free memory looks like enough on paper, but the system needs it back (see MAC_MIN_RAM_GB).
+            total = total_ram_gb() if sys.platform == "darwin" else 0
+            if total and total + 0.5 < model.get("min_ram_gb", 0):
+                raise EngineError(f"{model['name']} needs a computer with {model['min_ram_gb']} GB of memory, and this "
+                                  f"one has {total:.0f} GB. Use an AI engine on another computer or an online AI "
+                                  "service instead (Settings, AI engine).")
             need, ram, vram = memory_needed_gb(model), available_ram_gb(), free_vram_gb()
             if ram and vram is not None and ram + vram < need:
                 raise EngineError(f"Not enough free memory to start {model['name']}: it needs about {need:.0f} GB "

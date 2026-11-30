@@ -1327,6 +1327,10 @@ picks = {ram: (engine.recommend(ram=ram, card=0) or {}).get("id") for ram in (4,
 check(picks[4] is None and picks[16] == "granite-4.2-8b" and picks[64] == "nemotron-3.5-lightning-30b",
       "the suggested model is the biggest that fits this computer's memory")
 check(picks[8] == picks[12] == "granite-4.2-3b", "a model that a smaller one beat is never suggested")
+mac = engine.for_platform({"models": [dict(m) for m in engine.catalog()["models"]]}, mac=True)["models"]
+mac_picks = {ram: (engine.recommend(mac, ram=ram, card=0) or {}).get("id") for ram in (8, 12, 16)}
+check(all(m["min_ram_gb"] >= 16 for m in mac) and mac_picks[8] is None and mac_picks[12] is None
+      and mac_picks[16] == "granite-4.2-8b", f"on a Mac no model is offered below 16 GB of memory {mac_picks}")
 
 # a graphics card comes first: 128 GB of system memory doesn't make a model that spills off a 12 GB card the pick
 cards = {gb: (engine.recommend(ram=128, card=engine.card_memory_gb([{"total_gb": gb}])) or {}).get("id")

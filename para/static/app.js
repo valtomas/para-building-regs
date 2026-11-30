@@ -939,6 +939,9 @@ function renderBundled() {
   if (b.running && gl) info += gl[0] >= gl[1] ? " The model running now is all on the graphics card."
     : gl[0] === 0 ? " The model running now is on the processor, which is slow."
     : ` The model running now is partly on the processor (${gl[0]} of ${gl[1]} layers on the graphics card), which is slower.`;
+  // An 8 GB Mac, say: rather than a list of models that won't run, say what will.
+  if (!S.recommended && !cards.length && !S.catalog.some((m) => !m.retired && m.min_ram_gb <= b.ram_gb + 0.5))
+    info += ` None of the built-in models will run in this much memory${/^darwin/.test(b.platform || "") ? " (on a Mac they need 16 GB)" : ""}. Use an AI engine on another computer or an online AI service instead.`;
   $("#machineInfo").textContent = info;
   renderBuild(b);
   chosenBundled = chosenBundled || S.settings.engine.bundled_model || S.recommended;
