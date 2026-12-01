@@ -217,7 +217,7 @@ check(fl["A-201 plan"]["status"] == "drawings" and fl["A-201 plan"]["drawing_pag
 check(not json.loads(call("/api/search?q=zebrafruit"))["results"], "a drawing's text isn't searched")
 check(fl["Mixed"]["status"] == "ok" and (fl["Mixed"]["drawing_pages"], fl["Mixed"]["pages"]) == (1, 2)
       and json.loads(call("/api/search?q=landing"))["results"], "a PDF with one drawing page keeps the rest searchable")
-from para import myfiles as _mf  # noqa: E402
+from para import core, myfiles as _mf  # noqa: E402
 drawn_prompt = core.system_prompt(server.library, {"project": {"name": "P", "notes": "", "files": 2, "drawings": 1}})
 check("1 of its files has drawing sheets you cannot see" in drawn_prompt, "the AI is told the project has drawings it can't see")
 check(_mf.is_drawing_page(842, 1191, "") and not _mf.is_drawing_page(595, 842, "Part K requires a handrail.\n" * 30)
