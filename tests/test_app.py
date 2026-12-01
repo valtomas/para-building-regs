@@ -190,6 +190,41 @@ files = json.loads(call("/api/state"))["files"]
 check(len(files) == 1 and files[0]["status"] == "ok" and files[0]["passages"] >= 1, "adds a file")
 hits = json.loads(call("/api/search?q=sprinkler"))["results"]
 check(hits and hits[0]["id"].startswith("f"), "files are searched")
+
+
+def tiny_pdf(pages):
+    """A PDF by hand: pages is [(width, height, text)] in points; pypdf rebuilds the table of offsets."""
+    objs, kids = [], []
+    for i, (w, h, text) in enumerate(pages):
+        kids.append(f"{3 + 2 * i} 0 R")
+        stream = f"BT /F1 12 Tf 40 {h - 60} Td ({text}) Tj ET"
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents {4 + 2 * i} 0 R "
+                    "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>")
+        objs.append(f"<< /Length {len(stream)} >> stream\n{stream}\nendstream")
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(pages)} >>"] + objs
+    return ("%PDF-1.4\n" + "".join(f"{i + 1} 0 obj\n{o}\nendobj\n" for i, o in enumerate(objs)) +
+            "trailer << /Root 1 0 R >>\nstartxref\n0\n%%EOF\n").encode("latin-1")
+
+
+# a CAD plan's text is scraps with no order, so it isn't searched, and the person is told
+call("/api/files", raw=tiny_pdf([(2384, 3370, "Stair rise 175 FD30S Bed 2 zebrafruit")]),
+     headers={"X-Filename": "A-201%20plan.pdf"})
+call("/api/files", raw=tiny_pdf([(595, 842, "2.1 The landing is 900 mm wide."), (2384, 3370, "Section A-A")]),
+     headers={"X-Filename": "Mixed.pdf"})
+fl = {f["title"]: f for f in json.loads(call("/api/state"))["files"]}
+check(fl["A-201 plan"]["status"] == "drawings" and fl["A-201 plan"]["drawing_pages"] == 1
+      and fl["A-201 plan"]["passages"] == 0, "a drawing-only PDF is marked as drawings and has no passages")
+check(not json.loads(call("/api/search?q=zebrafruit"))["results"], "a drawing's text isn't searched")
+check(fl["Mixed"]["status"] == "ok" and (fl["Mixed"]["drawing_pages"], fl["Mixed"]["pages"]) == (1, 2)
+      and json.loads(call("/api/search?q=landing"))["results"], "a PDF with one drawing page keeps the rest searchable")
+from para import myfiles as _mf  # noqa: E402
+drawn_prompt = core.system_prompt(server.library, {"project": {"name": "P", "notes": "", "files": 2, "drawings": 1}})
+check("1 of its files has drawing sheets you cannot see" in drawn_prompt, "the AI is told the project has drawings it can't see")
+check(_mf.is_drawing_page(842, 1191, "") and not _mf.is_drawing_page(595, 842, "Part K requires a handrail.\n" * 30)
+      and _mf.is_drawing_page(595, 842, "Drawing No A-101\nScale 1:50"), "drawing pages are told from text pages")
+for f in fl.values():
+    if f["title"] in ("A-201 plan", "Mixed"):
+        call("/api/files?key=" + urllib.parse.quote(f["key"]), method="DELETE")
 ids = [h["id"] for h in server.library.search("sprinkler")]
 server.myfiles.sync()
 check(ids and [h["id"] for h in server.library.search("sprinkler")] == ids,

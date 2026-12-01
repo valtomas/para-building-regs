@@ -98,6 +98,10 @@ def _notes(settings):
     out = (f"\n\nThis chat is about the person's project \"{project['name']}\"; " +
            (f"its {files} file{'s are' if files != 1 else ' is'} searched with the library (ids starting f)." if files
             else "it has no files of its own."))
+    drawings = project.get("drawings") or 0
+    if drawings:  # so the AI doesn't answer as if it had seen them
+        out += (f" {drawings} of its files {'have' if drawings != 1 else 'has'} drawing sheets you cannot see or search; "
+                "if a question depends on a drawing, say you haven't seen it and don't guess what it shows.")
     if (project.get("notes") or "").strip():
         out += f" Their notes about it (take these into account):\n{project['notes'].strip()}"
     if general:

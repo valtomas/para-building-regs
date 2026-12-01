@@ -689,6 +689,7 @@ function renderWelcome() {
 
   const start = $("#welcomeStart", w);
   const files = project ? S.files.filter((f) => f.project === project && f.status !== "reading") : [];
+  const drawn = files.filter((f) => f.drawing_pages).length;
   const named = (f) => f.title.replace(/\.[a-z0-9]{2,5}$/i, "");
   let questions = [], label = "";
   if (project && files.length) {
@@ -696,7 +697,8 @@ function renderWelcome() {
     questions = files.slice(0, 3).map((f) => `What does “${named(f)}” ask for or say, and which requirements does it touch?`);
     if (files.length > 1) questions.push("Which parts of the regulations do this project's files raise?");
   } else if (!S.chats.length) { label = "Try one"; questions = shownExamples; }
-  start.innerHTML = (project ? `<p class="welcome-project">${files.length ? `${files.length} file${files.length === 1 ? "" : "s"} searched only in this project's chats.` : "No files in this project yet."} <button class="link-btn" id="welcomeProject">${files.length ? "Notes and files" : "Add drawings, specifications or comments"}</button></p>` : "") +
+  start.innerHTML = (project ? `<p class="welcome-project">${files.length ? `${files.length} file${files.length === 1 ? "" : "s"} searched only in this project's chats.` : "No files in this project yet."} <button class="link-btn" id="welcomeProject">${files.length ? "Notes and files" : "Add specifications or comments"}</button></p>` : "") +
+    (drawn ? `<div class="note">${drawn === 1 ? "1 file has" : `${drawn} files have`} drawings the AI can’t read yet. Answers come from the regulations and the rest of your files only.</div>` : "") +
     (questions.length ? `<div class="eyebrow">${esc(label)}</div><div class="examples">${questions.map((q) => `<button>${esc(q)}</button>`).join("")}</div>` : "");
   $$(".examples button", start).forEach((b) => b.onclick = () => ask(b.textContent));
   if (project) $("#welcomeProject").onclick = () => openProject(project);
@@ -1204,7 +1206,8 @@ function renderFileList(list, files) {
   if (!files.length) { list.innerHTML = `<p class="muted small">No files yet.</p>`; return; }
   list.innerHTML = files.map((f) => `<div class="file-row">
     <div class="info"><div class="name">${esc(f.title)}</div>
-      <div class="fstate ${esc(f.status)}">${f.status === "ok" ? `${f.passages} passages` : f.status === "reading" ? "Reading…" : f.status === "empty" ? "No text found (a scan?)" : esc(f.status)}</div>
+      <div class="fstate ${esc(f.status)}">${f.status === "ok" ? `${f.passages} passages` : f.status === "reading" ? "Reading…" : f.status === "empty" ? "No text found (a scan?)" : f.status === "drawings" ? `${f.drawing_pages === 1 ? "A drawing" : "Drawings"}: the AI can’t read drawings yet. Not searched.` : esc(f.status)}</div>
+      ${f.status === "ok" && f.drawing_pages ? `<div class="fstate drawings">${f.drawing_pages} of ${f.pages} pages ${f.drawing_pages === 1 ? "is a drawing" : "are drawings"}, which the AI can’t read yet. Not searched.</div>` : ""}
       <input data-note="${esc(f.key)}" value="${esc(f.note || "")}" placeholder="What is this? (helps the AI, e.g. 'Fire strategy rev C')"></div>
     <button class="btn" data-openfile="${esc(f.key)}">Open</button>
     <button class="btn danger" data-delfile="${esc(f.key)}">Remove</button></div>`).join("");
