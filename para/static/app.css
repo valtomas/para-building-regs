@@ -211,7 +211,9 @@ code { font-family: var(--mono); font-size: .8em; background: var(--cite); color
 .link-btn { background: none; border: 0; padding: 0; cursor: pointer; font: 11.5px var(--mono); letter-spacing: .08em;
   text-transform: uppercase; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:hover { color: var(--accent-hover); }
-.note.edition { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+.note.edition { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.note.edition span { flex: 1 1 260px; }
+.note.edition .icon { width: 28px; height: 28px; margin: -4px -6px -4px 0; color: var(--warn); }
 .parts { columns: 2; column-gap: 36px; border-top: 1px solid var(--ink); }   /* read down, then across */
 .part { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: baseline;
   padding: 11px 2px; border-bottom: 1px solid var(--border); break-inside: avoid; }

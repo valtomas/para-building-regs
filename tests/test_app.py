@@ -977,6 +977,11 @@ check([p["ref"] for p in k["changed"]] == ["1.2"] and [p["ref"] for p in k["adde
 changes.save(compared)
 check(json.loads(call("/api/state"))["library_changes"]["from"] == "2026.10.27"
       and changes.load("2026.12.01") is None, "the page gets the comparison only while it's of the library in use")
+st = json.loads(call("/api/state"))
+check(st["library_changes"]["installed"] == datetime.date.today().isoformat() and st["settings"]["changes_seen"] == "",
+      "with the day it was installed, so the empty chat mentions it only on that day")
+check(json.loads(call("/api/settings", {"changes_seen": "2026.12.01"}))["settings"]["changes_seen"] == "2026.12.01",
+      "closing the note is kept in settings (the page's own storage goes with each start's new port)")
 older.close()
 newer.close()
 

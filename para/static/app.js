@@ -677,14 +677,18 @@ function pickExamples() {
 function renderWelcome() {
   const w = welcomeEl;
   if (!shownExamples.length) pickExamples();
-  // after an update: once, until the list of changes has been opened
-  const ch = S.library_changes, seen = (() => { try { return localStorage.getItem("para-changes-seen"); } catch { return null; } })();
+  // after an update: on the day it was installed, until closed or the list of changes opened (kept in settings:
+  // the port, and so the page's own storage, changes with every start)
+  const ch = S.library_changes, d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const news = $("#welcomeNews", w);
-  if (ch && (ch.documents.length || ch.removed.length) && seen !== ch.to) {
+  if (ch && (ch.documents.length || ch.removed.length) && S.settings.changes_seen !== ch.to && ch.installed === today) {
     const paras = ch.documents.reduce((n, d) => n + (d.changed_count || 0) + (d.added_count || 0) + (d.removed_count || 0), 0);
     const docs = ch.documents.length + ch.removed.length;
-    news.innerHTML = `<div class="note edition"><span>The library is now edition ${esc(ch.to)}: ${paras ? `${paras} paragraph${paras === 1 ? "" : "s"} differ in ` : ""}${docs} document${docs === 1 ? "" : "s"}.</span><button class="link-btn" id="seeChanges">See what changed</button></div>`;
-    $("#seeChanges").onclick = () => { try { localStorage.setItem("para-changes-seen", ch.to); } catch { /* shown again next time */ } news.innerHTML = ""; openLibrary(true); };
+    news.innerHTML = `<div class="note edition"><span>The library is now edition ${esc(ch.to)}: ${paras ? `${paras} paragraph${paras === 1 ? "" : "s"} differ in ` : ""}${docs} document${docs === 1 ? "" : "s"}.</span><button class="link-btn" id="seeChanges">See what changed</button><button class="icon" id="hideChanges" aria-label="Close" title="Close"><svg class="x" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>`;
+    const seen = () => { S.settings.changes_seen = ch.to; news.innerHTML = ""; api("/api/settings", { method: "POST", body: { changes_seen: ch.to } }); };
+    $("#seeChanges").onclick = () => { seen(); openLibrary(true); };
+    $("#hideChanges").onclick = seen;
   } else news.innerHTML = "";
 
   const start = $("#welcomeStart", w);
