@@ -132,9 +132,9 @@ buttons and pills 999 px, close buttons a 34 px circle. Spacing in multiples of 
   mono link to its notes and files, and questions about those files by name instead. Once someone has asked before,
   the examples go. Always there: "The Approved Documents, by Part", two columns of ruled rows read downwards (the
   letter in mono accent, the Part's name, and "Open" or "Vol 1" and "Vol 2", which open the document in the reader),
-  then "Acts and regulations" as a row of mono links and "The whole library". After a library update a warm note says
-  the edition and how much differs, with "See what changed" (the Library opens at Changed in this edition); it goes
-  once followed.
+  then "Acts and regulations" as a row of mono links and "The whole library". On the day a library update is installed
+  a warm note says the edition and how much differs, with "See what changed" (the Library opens at Changed in this
+  edition) and a close button; following or closing it hides it for that edition for good (setting `changes_seen`).
 - **Question** (`.msg.user`): a heading, not a bubble: "Your question" eyebrow, the question in display type, an
   ink rule under it. Only the first question of a chat is set like this; a follow-up is a plain right-aligned
   body-text bubble on `--panel-2`, with no eyebrow or rule.

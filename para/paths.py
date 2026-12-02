@@ -72,6 +72,7 @@ DEFAULTS = {
     "files_dir": "",
     "files_warning_ok": False,
     "check_updates": True,
+    "changes_seen": "",           # the library edition whose "now edition …" note was closed or followed
 }
 
 

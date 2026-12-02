@@ -1,6 +1,7 @@
 """What differs between two editions of the regulations library, paragraph by paragraph, so that after an update the
 person can see which paragraphs to read again. Worked out on their computer when an update is installed, from the two
 library files; nothing is fetched for it."""
+import datetime
 import json
 import os
 
@@ -60,10 +61,15 @@ def save(changes):
 
 
 def load(version):
-    """The saved comparison, if it's of the library now in use."""
+    """The saved comparison, if it's of the library now in use, with the day it was installed (`installed`, the
+    file's local date), so the empty chat mentions the update only on that day."""
     try:
         with open(_path(), encoding="utf-8") as f:
             data = json.load(f)
+        installed = datetime.date.fromtimestamp(os.path.getmtime(_path())).isoformat()
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) and data.get("to") == version and version else None
+    if not (isinstance(data, dict) and data.get("to") == version and version):
+        return None
+    data["installed"] = installed
+    return data
