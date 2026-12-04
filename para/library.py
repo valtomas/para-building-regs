@@ -70,7 +70,7 @@ class Library:
 
     def files_summary(self, file_keys=None):
         items = [s for s in self.files.sources()
-                 if s["status"] == "ok" and (file_keys is None or s["key"] in file_keys)]
+                 if s["status"].startswith("ok") and (file_keys is None or s["key"] in file_keys)]
         return "\n".join(f"- {s['title']}" + (f" — {s['note']}" if s.get("note") else "") for s in items[:60])
 
     def _store(self, pid):

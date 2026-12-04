@@ -34,7 +34,7 @@ passage ids; the app checks every citation. It must stay:
 | `para/store.py` | SQLite FTS5 store (sources, passages, BM25 search, read, document), used for both libraries |
 | `para/library.py` | The regulations library plus the person's files, searched together; ids `r…` and `f…`; `Scope` limits a chat to its project's files |
 | `para/splitter.py` | Splits text into passages at paragraph numbers, tables, headings; skips contents and index pages |
-| `para/myfiles.py` | Reads the person's files (PDF, DOCX, EPUB, HTML, text) and keeps the files index in sync with their folder; projects (a folder each, notes in `projects.json`) |
+| `para/myfiles.py` | Reads the person's files (PDF, DOCX, EPUB, HTML, text), leaves drawing sheets out of the index (`is_drawing_page`) and keeps the files index in sync with their folder; projects (a folder each, notes in `projects.json`) |
 | `para/paths.py` | App data folders, settings (`settings.json`) |
 | `para/static/` | The interface: `index.html`, `app.css`, `app.js` |
 | `library/build.py` | Builds `library/dist/regs.sqlite` from gov.uk (content API + PDFs) and legislation.gov.uk (CLML XML) |
