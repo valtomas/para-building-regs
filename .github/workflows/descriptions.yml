@@ -51,7 +51,8 @@ jobs:
             2>/dev/null || true
           number=$(gh issue list --label descriptions --state open --json number -q '.[0].number')
           if grep -q "has a description a person has checked" pending.md; then
-            [ -n "$number" ] && gh issue close "$number" --comment "$(cat pending.md)"
+            # Nothing to do if last week's run already closed it (a bare `[ ] &&` would fail the step).
+            if [ -n "$number" ]; then gh issue close "$number" --comment "$(cat pending.md)"; fi
           elif [ -n "$number" ]; then
             gh issue edit "$number" --body-file pending.md
           else
