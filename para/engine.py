@@ -19,6 +19,7 @@ import urllib.request
 import zipfile
 
 from . import VERSION, newer, paths
+from .updater import clean_env
 from .llm import Client, EngineError
 
 CATALOG_PATH = os.path.join(paths.CODE_DIR, "models.json")
@@ -106,12 +107,19 @@ CARD_RESERVE_GB = 0.5
 _VENDORS = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
 
 
+def system_env():
+    """The environment for the engine and the driver's tools. The packaged app on Linux puts its own libraries first
+    (LD_LIBRARY_PATH): llama-server would then load the graphics driver against those older copies, and where the
+    system's driver is newer than them it finds no graphics card and runs on the processor without a word."""
+    return clean_env() if sys.platform.startswith("linux") else None
+
+
 def _nvidia_cards():
     if not shutil.which("nvidia-smi"):
         return []
     out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,memory.free", "--format=csv,noheader,nounits"],
                          capture_output=True, text=True, timeout=10,
-                         creationflags=0x08000000 if os.name == "nt" else 0).stdout
+                         env=system_env(), creationflags=0x08000000 if os.name == "nt" else 0).stdout
     cards = []
     for line in out.splitlines():
         parts = [p.strip() for p in line.rsplit(",", 2)]
@@ -412,7 +420,7 @@ def nvidia_cuda():
                 and shutil.which("nvidia-smi"):
             out = subprocess.run(["nvidia-smi", "--query-gpu=driver_version,compute_cap", "--format=csv,noheader"],
                                  capture_output=True, text=True, timeout=10,
-                                 creationflags=0x08000000 if os.name == "nt" else 0)
+                                 env=system_env(), creationflags=0x08000000 if os.name == "nt" else 0)
             kind = cuda_kind(out.stdout) if out.returncode == 0 else None
     except Exception:  # noqa: BLE001 - a program of the driver's at the edge: no answer means the general build
         kind = None
@@ -943,7 +951,7 @@ class Bundled:
         flags = 0x08000000 if os.name == "nt" else 0
         try:
             done = subprocess.run([server, "--list-devices"], capture_output=True, stdin=subprocess.DEVNULL,
-                                  timeout=60, cwd=os.path.dirname(server), creationflags=flags)
+                                  timeout=60, cwd=os.path.dirname(server), env=system_env(), creationflags=flags)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise EngineError(f"the NVIDIA build won't run ({e.__class__.__name__})") from e
         out = done.stdout + done.stderr
@@ -962,7 +970,7 @@ class Bundled:
         try:
             with open(self.log_path, "ab") as log:
                 done = subprocess.run([server, "--version"], stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                                      timeout=60, cwd=os.path.dirname(server), creationflags=flags)
+                                      timeout=60, cwd=os.path.dirname(server), env=system_env(), creationflags=flags)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise EngineError(f"The new AI engine won't run on this computer ({e.__class__.__name__}). "
                               f"The earlier one is still in use. See {self.log_path}.") from e
@@ -1132,7 +1140,7 @@ class Bundled:
         log_from = os.path.getsize(self.log_path) if os.path.exists(self.log_path) else 0
         with open(self.log_path, "ab") as log:  # the engine keeps its own handle; ours isn't needed after
             self.proc = subprocess.Popen(cmd, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
-                                         cwd=os.path.dirname(server), creationflags=flags)
+                                         cwd=os.path.dirname(server), env=system_env(), creationflags=flags)
         self.guard = guard(self.proc)
         self.model_id = model["id"]
         try:

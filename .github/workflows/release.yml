@@ -98,6 +98,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 \
             libxkbcommon-x11-0 libegl1
+      - name: Self-contained Python (Linux)
+        # setup-python's Python links OpenSSL, SQLite and others from the build machine, and the Linux app leaves the
+        # build machine's libraries to the system (packaging/app.spec), where they can be other versions: the latest
+        # Fedora has no libssl.so.3. This Python (python-build-standalone, through uv) has them built in.
+        if: runner.os == 'Linux'
+        run: |
+          pip install uv
+          uv venv --seed --python 3.12 --python-preference only-managed "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: pip install pyinstaller "${{ matrix.webview }}" pypdf truststore
       - run: pyinstaller --noconfirm --clean packaging/app.spec
       - name: Zip (macOS)
