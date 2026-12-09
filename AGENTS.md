@@ -46,8 +46,8 @@ passage ids; the app checks every citation. It must stay:
 | `library/edition.py` | After a rebuild, gives the library the published one's edition if its words and images are the same (`Store.content_hashes`), so installed apps aren't offered an update that holds nothing new |
 | `library/columns.py` | Reads a PDF's two-column pages a column at a time, from where their lines are: finds the gutter, reads what is set across it whole (a heading, a wide table or drawing, the header and footer) and the left column before the right between those |
 | `library/order.py` | Checks reading order against the PDFs: reads each page a column at a time by another route and scores how much of each passage is in that order; `--list` names the passages still woven together |
-| `packaging/` | PyInstaller spec and launcher; the icon (`icon.png`, `icon.ico`, `icon.icns` for the Mac, drawn by `make_icon.py`, which also draws the installer's pictures `windows/wizard-*.bmp`); `windows/para.iss` (Inno Setup: `Para-windows-setup.exe`); `linux/build.sh` (`Para-linux.deb` and `.AppImage`); `linux/install.sh` adds the tarball's app to the applications menu |
-| `para/qtprobe.py` | Linux: checks in a separate process that Qt can open a window (Qt aborts instead of raising), so the app falls back to the browser |
+| `packaging/` | PyInstaller spec and launcher; the icon (`icon.png`, `icon.ico`, `icon.icns` for the Mac, drawn by `make_icon.py`, which also draws the installer's pictures `windows/wizard-*.bmp`); `windows/para.iss` (Inno Setup: `Para-windows-setup.exe`); `linux/build.sh` (`Para-linux.deb` and `.AppImage`); `linux/install.sh` adds the tarball's app to the applications menu; `linux/test_distros.sh` builds as CI does and checks the app on clean Ubuntu, Debian and Fedora (Docker) |
+| `para/qtprobe.py` | Linux: checks in a separate process that Qt can draw a page in a web view that is never shown (Qt aborts instead of raising, also when its web engine can't start the graphics driver), so the app falls back to the browser |
 | `site/` | The website, pararegs.co.uk: one static page in the app's look; download buttons read the latest GitHub release |
 | `.github/workflows/descriptions.yml` | After each library build: the "descriptions" issue of drawings to draft or review; optional drafting with a hosted model |
 | `.github/workflows/pages.yml` | Publishes `site/` to GitHub Pages, adding the app's fonts, `docs/screenshots/answer-reader.png` (the link preview) and the demo video |
@@ -176,6 +176,17 @@ memory, and on a Strix Halo a GPU load that didn't fit has crashed the whole sys
 - **Security**: keep the Origin check in `Handler._allowed` and the Host check in `Handler._host_ok` (a page that points
   its own domain at 127.0.0.1 must get nothing, on GET too). `/api/open` may only open http(s) URLs, the feedback
   address (`server.FEEDBACK`, one fixed mailto), the files folder, or files already in the files index. Don't add endpoints that read arbitrary paths.
+- **Linux libraries**: the Linux build bundles Qt, its ICU, Python, a few X helpers (`X_HELPERS` in
+  `packaging/app.spec`), and nothing else from the build machine's system; Python is a self-contained build (uv's
+  python-build-standalone in `release.yml`), with its own OpenSSL and SQLite. The bundle's libraries are found before
+  the system's, and the system's graphics drivers load some of the same ones (libstdc++, libgbm, zlib, expat…): an older
+  copy of one made the window abort and llama-server lose the graphics card after a Mesa update (Mesa 26.2). The `.deb`
+  depends on what the bundle needs (`packaging/linux/build.sh`; a t64 package name first, since its old name can be
+  filled by another provider). A bundled library must not pair with a system one that has to be the same version:
+  libxkbcommon-x11 from 22.04 beside a newer system libxkbcommon crashed Qt on X11 (Ubuntu 26.04, the newest Fedora), so it
+  comes from the system. Programs the app starts get the system's environment (`updater.clean_env`,
+  `engine.system_env`), never the bundle's `LD_LIBRARY_PATH`. When the bundle or the Depends change, run `sudo
+  packaging/linux/test_distros.sh`.
 - **Commits**: small, with a message that says why. Run the tests first.
 - **Memory**: the built-in engine holds gigabytes, so it must never outlive the app or load what won't fit.
   `Bundled.start` checks free system memory plus free graphics-card memory (`available_ram_gb`, `free_vram_gb`)

@@ -38,10 +38,14 @@ if sys.platform == "win32":
 hiddenimports = ["para.server", "para.qtprobe", "pypdf", "truststore"]
 if sys.platform.startswith("linux"):
     # Qt's X11 plugin needs these small X helper libraries, which some distributions don't install by default.
-    # Bundle them from the build machine (libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 ... installed in CI).
+    # Bundle them from the build machine (libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 ... installed in CI). They
+    # are the only libraries taken from the build machine's system: see from_system below. They use only libxcb's
+    # public interface. Not libxkbcommon-x11: it reaches into libxkbcommon's internals, so it must be the same version
+    # as the system's libxkbcommon (an older copy crashed Qt on X11 under Ubuntu 26.04); the .deb depends on it.
     import glob
-    for lib in ("libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-keysyms.so.1", "libxcb-image.so.0",
-                "libxcb-render-util.so.0", "libxkbcommon-x11.so.0"):
+    X_HELPERS = ("libxcb-cursor.so.0", "libxcb-icccm.so.4", "libxcb-keysyms.so.1", "libxcb-image.so.0",
+                 "libxcb-render-util.so.0", "libxcb-util.so.1")
+    for lib in X_HELPERS:
         found = glob.glob(f"/usr/lib/*-linux-gnu/{lib}") + glob.glob(f"/usr/lib64/{lib}")
         if found:
             binaries.append((found[0], "."))
@@ -67,6 +71,20 @@ if sys.platform.startswith("linux"):
     KEEP_MODULES = {"QtCore", "QtGui", "QtWidgets", "QtNetwork", "QtWebChannel", "QtWebEngineCore",
                     "QtWebEngineWidgets", "QtPrintSupport", "sip"}
 
+    # No libraries from the build machine's system (Ubuntu 22.04) but the X helpers above: the system's own are used.
+    # The app's libraries are found before the system's, and the system's graphics drivers load some of the same ones
+    # (libstdc++, libgbm, zlib, zstd, expat, X11…). Once the drivers are newer than our copies (Mesa 26.2 needs
+    # GLIBCXX_3.4.31) they fail to load: Qt aborts with no window, and llama-server finds no graphics card. Qt, its
+    # ICU and Python come from their own packages and stay; the .deb depends on the rest (packaging/linux/build.sh).
+    # The release builds with a self-contained Python (OpenSSL, SQLite… built in), so Python needs nothing from the
+    # system either. packaging/linux/test_distros.sh checks all this on clean installs.
+
+    def from_system(src):
+        """A library from the system's folders (a Python installed there keeps its own modules and libpython)."""
+        src, name = src or "", os.path.basename(src or "")
+        return (src.startswith(("/lib/", "/lib64/", "/usr/lib/", "/usr/lib64/")) and "/python3" not in src
+                and name not in X_HELPERS and not name.startswith("libpython"))
+
     def wanted(dest):
         d = dest.replace("\\", "/")
         name = os.path.basename(d)
@@ -84,7 +102,9 @@ if sys.platform.startswith("linux"):
                                              "/platformthemes/libqgtk3"))
         return True
 
-    a.binaries = [b for b in a.binaries if wanted(b[0])]
+    dropped = sorted(os.path.basename(b[0]) for b in a.binaries if from_system(b[1]))
+    print(f"Left to the system ({len(dropped)}): {' '.join(dropped)}")
+    a.binaries = [b for b in a.binaries if wanted(b[0]) and not from_system(b[1])]
     a.datas = [d for d in a.datas if wanted(d[0])]
 
 pyz = PYZ(a.pure)

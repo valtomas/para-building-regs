@@ -35,7 +35,10 @@ rm -f "$DEB/opt/para/install.sh"  # for the tarball only
 ln -s /opt/para/Para "$DEB/usr/bin/para"
 desktop_entry /opt/para/Para > "$DEB/usr/share/applications/para.desktop"
 cp packaging/icon.png "$DEB/usr/share/icons/hicolor/512x512/apps/para.png"
-# Qt and its web engine are bundled; these are the system libraries they open, present on any desktop install.
+# Qt, its web engine and Python (with its own OpenSSL, SQLite…) are bundled; every other library comes from the system
+# (packaging/app.spec says why), so these are the packages they need. All are on any desktop install; a t64 rename comes
+# first: its old name is a virtual package there, which apt may fill with another provider (libasound2: an OSS stub
+# without MIDI).
 cat > "$DEB/DEBIAN/control" <<EOF
 Package: para
 Version: $VERSION
@@ -45,7 +48,12 @@ Section: misc
 Priority: optional
 Homepage: https://pararegs.co.uk
 Installed-Size: $(du -sk "$DEB" | cut -f1)
-Depends: libc6 (>= 2.35), libegl1, libgl1, libnss3, libxkbcommon0, libfontconfig1, libdbus-1-3
+Depends: libc6 (>= 2.35), libstdc++6, libgcc-s1, libegl1, libgl1, libgbm1, libnss3, libnspr4, libxkbcommon0,
+ libfontconfig1, libfreetype6, libdbus-1-3, libglib2.0-0t64 | libglib2.0-0, libasound2t64 | libasound2, libexpat1,
+ zlib1g, libzstd1, libbrotli1, libudev1, libgssapi-krb5-2, libx11-6, libx11-xcb1, libxext6, libxfixes3, libxdamage1,
+ libxcomposite1, libxrandr2, libxtst6, libxkbfile1, libxcb1, libxcb-dri3-0, libxcb-randr0, libxcb-render0,
+ libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon-x11-0, libwayland-client0,
+ libwayland-cursor0
 Description: Answers about the building regulations in England, cited to the paragraph
  Para searches a bundled library of the Approved Documents and building regulations with an AI model you
  choose, and cites the exact paragraph behind every answer.
