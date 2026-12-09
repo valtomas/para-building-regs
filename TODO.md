@@ -27,6 +27,8 @@ bubbles.
 which has no room beside macOS) and says to use another engine or an online AI service instead.
 0.2.12 (2 December) shows the "library is now edition …" note only on the day of the update, with a close button,
 and stops it coming back at every start.
+0.2.13 (9 December) on Linux uses the system's own libraries beside Qt and Python, so a newer graphics driver
+(Mesa 26.2) no longer stops the window opening or the engine finding the graphics card.
 The checks below were left open at 0.2.0. Delete this file when it's empty.
 
 ## Done at the workstation
