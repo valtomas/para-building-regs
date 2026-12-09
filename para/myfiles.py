@@ -66,13 +66,46 @@ def html_text(markup):
     return re.sub(r"\n{3,}", "\n\n", "".join(p.out))
 
 
+A3_LONG_PT = 1100  # an A3 sheet is 842 x 1191 points; anything with a side this long is a drawing sheet, not a document
+TITLE_BLOCK = re.compile(r"drawing\s+(?:no|number|title)\b", re.I)
+
+
+def is_drawing_page(width, height, text):
+    """Whether a PDF page is a drawing sheet (a CAD plan, section or detail) rather than running text, because the text
+    of one is labels, dimensions and title-block entries in no order, and searching it would give the AI scraps it can
+    only misread. By size (A3 or larger), by a title block ("Drawing no", "Scale"), or by text that is mostly one- and
+    two-word scraps. Wrongly calling a text page a drawing hides it, so the tests are strict."""
+    if max(width, height) >= A3_LONG_PT:
+        return True
+    if TITLE_BLOCK.search(text) and re.search(r"\bscale\b", text, re.I):
+        return True
+    lines = [ln.split() for ln in text.splitlines() if ln.strip()]
+    return len(lines) >= 25 and sum(len(ln) <= 2 for ln in lines) / len(lines) >= 0.8
+
+
+def read_pdf(path):
+    """(texts, drawings): each page's text, and the numbers (from 1) of the pages that are drawing sheets. A drawing
+    page's text is left out ("") so it's never indexed."""
+    from pypdf import PdfReader
+    texts, drawings = [], []
+    for n, page in enumerate(PdfReader(path).pages, start=1):
+        text = page.extract_text() or ""
+        try:
+            width, height = float(page.mediabox.width), float(page.mediabox.height)
+        except Exception:  # noqa: BLE001 - a page with a broken size is read as text
+            width = height = 0
+        if is_drawing_page(width, height, text):
+            drawings.append(n)
+            text = ""
+        texts.append(text)
+    return texts, drawings
+
+
 def read_pages(path):
     """The file's text, as a list of pages (one item for formats without pages)."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".pdf":
-        from pypdf import PdfReader
-        reader = PdfReader(path)
-        return [(page.extract_text() or "") for page in reader.pages]
+        return read_pdf(path)[0]
     if ext == ".docx":
         with zipfile.ZipFile(path) as z:
             xml = z.read("word/document.xml").decode("utf-8", "replace")
@@ -98,6 +131,15 @@ def read_pages(path):
         return [text]
     with open(path, encoding="utf-8", errors="replace") as f:
         return [f.read()]
+
+
+def parse_status(status):
+    """(status, drawing pages, pages) from what the index stores: "ok", "empty", "error: …", "drawings 3/5" or
+    "ok drawings 3/5"; the status is "ok", "empty", "drawings" or the rest as it was."""
+    m = re.fullmatch(r"(ok |)drawings (\d+)/(\d+)", status or "")
+    if not m:
+        return status, 0, 0
+    return ("ok" if m.group(1) else "drawings"), int(m.group(2)), int(m.group(3))
 
 
 class MyFiles:
@@ -162,9 +204,16 @@ class MyFiles:
         title = os.path.splitext(os.path.basename(path))[0]
         self.status[key] = "reading"
         try:
-            pages = read_pages(path)
+            if path.lower().endswith(".pdf"):
+                pages, drawings = read_pdf(path)
+            else:
+                pages, drawings = read_pages(path), []
             passages = split(pages)
-            status = "ok" if passages else "empty"
+            # "drawings 3/5": 3 of its 5 pages are drawings (none of it searched); "ok drawings 3/5": the rest is
+            if drawings and not passages:
+                status = f"drawings {len(drawings)}/{len(pages)}"
+            else:
+                status = ("ok" if passages else "empty") + (f" drawings {len(drawings)}/{len(pages)}" if drawings else "")
         except Exception as e:  # noqa: BLE001 - a broken file shows as such in the list
             passages, status = [], f"error: {e.__class__.__name__}: {str(e)[:120]}"
         finally:
@@ -224,6 +273,7 @@ class MyFiles:
                 out.append({"key": key, "title": os.path.basename(key), "status": "reading", "passages": 0})
         for o in out:
             o["project"] = self.project_of(o["key"]) or ""
+            o["status"], o["drawing_pages"], o["pages"] = parse_status(o["status"])
         return out
 
     # ----- projects -----
@@ -247,14 +297,17 @@ class MyFiles:
 
     def projects(self):
         notes = self._notes()
-        counts = {}
+        counts, drawn = {}, {}
         for s in self.library.files.sources():
             p = self.project_of(s["key"])
             counts[p] = counts.get(p, 0) + 1
+            if parse_status(s["status"])[1]:
+                drawn[p] = drawn.get(p, 0) + 1
         out = []
         for folder in self._folders()[1:]:
             name = os.path.basename(folder)
-            out.append({"name": name, "notes": (notes.get(name) or {}).get("notes", ""), "files": counts.get(name, 0)})
+            out.append({"name": name, "notes": (notes.get(name) or {}).get("notes", ""), "files": counts.get(name, 0),
+                    "drawings": drawn.get(name, 0)})
         return sorted(out, key=lambda p: p["name"].lower())
 
     def project(self, name):

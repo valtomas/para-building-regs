@@ -17,6 +17,14 @@ with nothing saying what's next to what. Answering needs a model that can see th
 dimensions, mix up which label belongs to which line, and don't know the scale. A confident answer built on a
 misread digit is the failure to design against.
 
+## Where things stand
+
+Done (step 0): the app doesn't pretend to read drawings. `myfiles.is_drawing_page` marks a PDF page as a drawing sheet
+(A3 or larger, a title block with "Drawing no" and "Scale", or text that is mostly one- and two-word scraps) and
+leaves its text out of the index, since a CAD page's text is labels and dimensions in no order. The file's row says
+"the AI can't read drawings yet. Not searched.", a project with drawings says so on its empty chat, and the prompt tells
+the AI there are drawing sheets it can't see, so it says it hasn't seen them. Nothing below is built.
+
 ## Two stages
 
 **Tier 2: the AI can look at a project's drawings.** Questions about a drawing are answered from its image.
@@ -67,6 +75,49 @@ the file's key and mtime so a changed file is rendered again.
   in its memory figure. Only list a vision model after testing it reads drawings through the built-in engine.
 - Memory: a vision model plus large images on top of the regulations context is tight on 16 GB machines. Keep images
   to about 1,500 px on the long side per tile and drop images from older turns of the chat (`core.trim`).
+
+### Which vision model
+
+Needs measuring, not choosing from a table. Candidates are the open vision models that run through llama.cpp with an
+`mmproj` file: Qwen's vision models (the one `library/describe.py` already uses to describe diagrams, `DEFAULT_MODEL`,
+is the first to try), Gemma and Mistral's. What decides it is the drawing questions in `tests/ask_models.py` (below):
+reading a dimension off a plan, and which label belongs to which line. A model that reads photographs well can still
+misread a "1200" next to a door. Tile size matters as much as the model: a dimension is a few pixels high on a whole
+A1 sheet, so the model must be able to zoom (the `region` of `view_drawing`) and the tiles must be rendered at a
+resolution where the digits are legible, not the 1,500 px the memory note gives for a first look.
+
+Remote engines (Anthropic, OpenAI, Mistral…) read drawings better than the local models we can ship, but the images
+leave the computer: see Privacy.
+
+### OCR, and what it is for
+
+OCR does not make a drawing readable: a CAD export's text layer is usually there, and the trouble is geometry. It
+matters in two other cases, which are separate from the vision tiers:
+
+- **Scanned documents** (a fire strategy or a specification printed and scanned, a signed certificate): no text layer,
+  so the file shows "No text found (a scan?)" and nothing is searched. OCR would turn the pages into text for the
+  ordinary passages, labelled "read by OCR, may contain mistakes" like the descriptions, and the citation check is
+  unchanged. This is the useful case.
+- **Plotted or flattened drawings** (text turned into outlines, as people send to clients): the labels are gone from the
+  text layer. OCR on tiles could recover labels and dimensions as a finding aid, never as a source for a figure.
+
+Options, in the order to try them:
+
+1. **A vision model through the engine already chosen.** Ask it to transcribe the page. Nothing new to install, stays
+   engine-agnostic (AGENTS.md), and shares the `mmproj` work above. Slow on local hardware and a model can invent
+   text, so it's a poor fit for long scanned documents.
+2. **Tesseract**, run as a program if found, like `pdftoppm` is: optional, and the file's row says when it isn't
+   there. Fast, plain, reads clean scans well, weak on drawings and poor photographs. Apache-2.0, so the licence
+   allows bundling, but it adds tens of megabytes and language data to the installers.
+3. **A Python OCR package** (PaddleOCR, Docling, RapidOCR). Better layout and table handling, but heavy (hundreds of
+   megabytes, native wheels per platform), and AGENTS.md's "Light" rule (standard library plus `pypdf`, `pywebview`
+   and `truststore`) rules out a hard dependency. Only as an optional download, as the engine is, and only if
+   Tesseract proves too weak on real scans. Check each licence against AGPL-3.0-or-later before adding.
+
+Whichever is used: run it when a PDF page has no text layer and isn't a drawing sheet, keep the result with the file
+(keyed by file and mtime so a changed file is read again), say in the file's row that it was read by OCR and how many
+pages, and test it on a few real scans (a scanned Approved Document page is redistributable) and score the figures it
+gets wrong, since a wrong digit in a regulation requirement is the failure to design against.
 
 ### Citations to drawings
 
@@ -135,6 +186,7 @@ project, and in the saved check's header. No compliance badges, no green ticks o
 
 ## Order of work
 
+0. Done: drawing pages are recognised, kept out of the index, and the person and the AI are told.
 1. Render drawing pages and show them in the reader with page citations (no vision yet).
 2. Vision check per engine and model; `view_drawing` with whole-page images; `d` ids and citation checking.
 3. Tiles and regions; drawing questions in `tests/ask_models.py`; measure local models. Decide from the results how
@@ -142,9 +194,12 @@ project, and in the saved check's header. No compliance badges, no green ticks o
 4. Descriptions on adding, labelled as unchecked, used for finding sheets.
 5. Built-in engine: `mmproj` downloads and a tested vision model in `models.json`.
 6. Tier 3: `propose_values`, the values table, confirmed comparison, saved checks.
+7. OCR for scanned documents (separate from drawings; can come before step 2): choose between a vision model and
+   Tesseract on real scans, then add it as an optional step with the file's row saying it was read by OCR.
 
 ## Open questions
 
+- Which vision model and which OCR: decided by measurement (above), not in advance.
 - DWG, IFC and other CAD or BIM files: out of scope. PDF exports cover what most people have. IFC is text and could
   be read for quantities later, as its own plan.
 - Scale: reading a dimension written on the drawing is far more reliable than measuring with a scale bar. Measured
