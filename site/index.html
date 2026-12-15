@@ -209,13 +209,35 @@
       <a class="btn" href="https://github.com/valtomas/para-building-regs/blob/main/CONTRIBUTING.md">Contribute</a>
     </div>
   </section>
+
+  <section class="wrap band" id="privacy">
+    <p class="eyebrow">Privacy and legal</p>
+    <details class="install legal">
+      <summary>Who runs this, and what it sees</summary>
+      <p><b>Who.</b> Para is made by Tomás Val, an individual in the UK. It's free and nothing is sold here.
+        Contact <a href="mailto:hello@pararegs.co.uk">hello@pararegs.co.uk</a>.</p>
+      <p><b>This website</b> has no cookies, analytics or tracking. It's hosted on GitHub Pages, which logs visitors'
+        IP addresses, and your browser asks GitHub for the latest release to show the download buttons
+        (<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's
+        privacy statement</a>).</p>
+      <p><b>The app</b> keeps your chats and files on your computer. Questions and the passages they draw on go only to
+        the AI engine you choose, so they leave your network only if you choose an online service. Otherwise it
+        contacts GitHub for updates, and GitHub or Hugging Face for downloads you start. No usage statistics or crash
+        reports.</p>
+      <p><b>Email</b> to us is kept only to reply and fix what you report; ask and we'll delete it. You can complain to
+        the <a href="https://ico.org.uk/make-a-complaint/">ICO</a>.</p>
+      <p><b>No warranty.</b> Para comes as it is, under the GNU AGPL, and isn't professional advice. Library content is
+        Crown copyright under the Open Government Licence v3.0.</p>
+    </details>
+  </section>
 </main>
 
 <footer class="foot">
   <div class="wrap foot-row">
     <p><span class="pilcrow">¶</span> Para · © 2026 <a href="https://github.com/valtomas">Tomás Val</a> ·
       <a href="https://github.com/valtomas/para-building-regs/blob/main/LICENSE">GNU AGPL v3 or later</a> ·
-      <a href="mailto:hello@pararegs.co.uk">hello@pararegs.co.uk</a></p>
+      <a href="mailto:hello@pararegs.co.uk">hello@pararegs.co.uk</a> ·
+      <a href="#privacy">Privacy and legal</a></p>
     <p class="fine">Library content: Crown copyright, Open Government Licence v3.0. Not affiliated with any government
       department.</p>
   </div>
@@ -223,5 +245,11 @@
 
 <script src="downloads.js"></script>
 <script src="demo.js"></script>
+<script>
+  // The footer's "Privacy and legal" link opens the notice as well as scrolling to it.
+  function openPrivacy() { if (location.hash === "#privacy") document.querySelector("#privacy details").open = true; }
+  addEventListener("hashchange", openPrivacy);
+  openPrivacy();
+</script>
 </body>
 </html>
