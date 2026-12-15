@@ -40,6 +40,7 @@ h2, h3 { font-weight: 500; font-family: var(--display); }
 h3 { font-size: 24px; margin: 0 0 8px; }
 .lede { font-size: clamp(19px, 2vw, 23px); color: var(--muted); max-width: 760px; margin: 0 0 28px; }
 .body { max-width: 760px; color: var(--muted); }
+.legal p { margin: 14px 0 0; }
 .fine { font-size: 15px; font-style: italic; color: var(--muted-2); }
 .num { font: 500 12px/1 var(--mono); color: var(--accent); margin: 0; }
 .cite { font: 400 13px/1.6 var(--mono); background: var(--cite); color: var(--cite-text); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
