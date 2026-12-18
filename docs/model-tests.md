@@ -416,9 +416,9 @@ The 36 questions, built-in engine, b12359. The b12078 figures are the ranges fro
   is stopped now, and the message says the computer is probably short of memory.
 - gpt-oss-20b, Qwen3 8B and Qwen3 30B-A3B were each downloaded by the app and asked the 36 questions through the
   built-in engine (run D). All three answer with citations; Qwen3 8B was dropped from the list afterwards (see run D).
-  The pin: `para/models.json` names llama.cpp build b12359 (since run H; b12078 before it), and all seven platform
-  files its patterns ask for are in that release. A copy of the app that already has a
-  llama.cpp build keeps it: the pin is for new installs.
+  The pin: `para/models.json` names llama.cpp build b13171 (since run I; b12611, b12359 and b12078 before it), and
+  every platform file its patterns ask for is in that release. A copy of the app that already has a llama.cpp build
+  keeps it until the person installs the update offered in Settings → Updates & about.
 
 ## Choosing defaults
 
@@ -480,6 +480,49 @@ same build to check that moving the engine from b12359 changed nothing.
   answer is counted as crediting the person's files: it offered to check the Standards "if you add it to your files".
   Slowest answers 285 and 348 s. Loaded, it took 22.7 GB of graphics memory (23,202 MiB above the idle 2,128), so
   `card_gb` 23 stands.
+
+### Run I: llama.cpp b13171 (1.1.1), every listed model
+
+Qwen4-35B-A3B needs llama.cpp b12969 or later (PR 33626), so the engine moves first (`docs/plans/qwen4-and-llama-cpp.md`).
+14 to 17 December 2026, Strix Halo, library 2026.11.26 (the one runs H used, so only the engine differs), built-in
+engine, Vulkan. The app installed b12611 in a throwaway folder and then **updated itself** to b13171
+(`POST /api/updates/engine`).
+
+- **Which build.** The newest, b13263 (14 December), has no Intel Mac file (`bin-macos-x64`), so `darwin-x86_64` would
+  match nothing and an Intel Mac would be told there's no engine for it. b13171 (11 December) is the newest with a file
+  for every pattern. Its `--version` prints `1.1.1-dev (build 13171)`; the `v1.1.1` release itself holds no builds.
+- **The flags the app passes** (`-m`, `--host`, `--port`, `--jinja`, `-c`, `--alias`) all mean the same, and `--fit` is
+  still on by default, so no `min_app`.
+- **The update works.** b12611 and b13171 side by side, `previous` b12611, `proven` false; the first question was
+  answered with a citation, then `proven` was true and b12611 deleted.
+- **The layer count went quiet.** From b13171, "offloaded 41/41 layers to GPU" is logged only at verbosity 4, so
+  `gpu_layers` was `None` and Settings lost "The model running now is all on the graphics card." The app now passes
+  `-lv 4`: b12078 (the oldest build an app may hold) and b13171 both take it and log the count, and it adds about 3 KB of
+  log an answer (the log is cut back at 5 MB). An older app given b13171 only loses that line, which it already
+  allows for.
+- **Reasoning is kept by default** ("chat template supports preserving reasoning" in the log). Para never sends
+  reasoning back in its messages, so there is nothing for it to keep, and models see what they saw before.
+
+| Model | Right figures | Searched | Cited | Right passage cited | Made-up ids removed | Credits their files wrongly | Figures flagged | Extract-only citations | Median time | Before |
+|---|---|---|---|---|---|---|---|---|---|---|
+| IBM Granite 4.2 3B | 29/36 | 36/36 | 34/36 | 26/36 | 0 | 0 | 1 | 10 | 21 s | 29 to 31, 21 to 23 s |
+| IBM Granite 4.2 8B | 35/36 | 36/36 | 36/36 | 29/36 | 2 | 0 | 2 | 4 | 62 s | 33 to 35, 56 to 68 s |
+| gpt-oss 20B, run 1 | 28/36 | 36/36 | 33/36 | 29/36 | 0 | 0 | 0 | 5 | 10 s | 32, 11 to 12 s |
+| gpt-oss 20B, run 2 | 31/36 | 35/36 | 33/36 | 33/36 | 0 | 0 | 0 | 9 | 10 s | |
+| Inkling 2 Mini | 36/36 | 36/36 | 36/36 | 32/36 | 0 | 2 | 14 | 26 | 49 s | 34 to 36, 72 to 99 s |
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B | 35/36 | 36/36 | 35/36 | 32/36 | 0 | 0 | 4 | 11 | 22 s | 32 to 35, 21 to 25 s |
+
+- **Nothing is worse beyond run-to-run spread**, and no answer was lost to an engine error in 216.
+- **gpt-oss's first run looks low, and isn't the engine.** Of its eight misses by the check, about half are right
+  answers in words the check doesn't match (a bathroom in a flat: "No" from ADB1 2.11; the kitchen and bathroom extract
+  rates; Scotland not covered). The rest are the usual misses: the fire door check interval, which electrical work is
+  notifiable, the NHBC wall ties answered from ADA and ADE, and the cladding class from ADB Table 10.1 without reg 7.
+  Run 2 scored 31 and cited the right passage 33 times, more than before (28 to 30).
+- **Inkling is quicker on this build**: 49 s at the median against 72 to 99 s. Its 14 figure flags (5 or 6 before) are
+  mostly the check's, not the answers': "8 week" beside HRB Procedures reg 5, which says "eight weeks" in words, 1100 mm
+  beside ADB paragraphs cited with ADK, a U-value beside a citation of the regulation. Worth a look in
+  `core.check_figures` on its own. Its two "credits their files" are an offer to read the NHBC Standards "if you have
+  them in your files" and "check in your documents", as in run H.
 
 ## Repeating the tests
 
