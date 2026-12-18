@@ -1132,7 +1132,8 @@ class Bundled:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         cmd = [server, "-m", self.model_path(model), "--host", "127.0.0.1", "--port", str(self.port),
-               "--jinja", "-c", str(ctx), "--alias", model["id"]]
+               "--jinja", "-c", str(ctx), "--alias", model["id"],
+               "-lv", "4"]  # from b13171, "offloaded N/M layers to GPU" (_offloaded) is logged only at level 4
         cmd += model.get("args", [])
         flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
         _trim_log(self.log_path)
