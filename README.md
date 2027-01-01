@@ -110,19 +110,22 @@ regulations, more than once; the app shows the score beside each model too:
 
 | Model | Suggested from (computer's memory) | Suggested from (graphics card) | Download | Right, of our 36 test questions | Licence |
 |---|---|---|---|---|---|
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B | 48 GB | 32 GB | 25.5 GB | 32 to 35 | OpenMDW 1.1 |
-| Inkling 2 Mini | 32 GB | 24 GB | 17.6 GB | 34 to 36 | Apache 2.0 |
-| gpt-oss 20B | 24 GB | 16 GB | 12.1 GB | 32 | Apache 2.0 |
+| Qwen4 35B-A3B | 48 GB | 24 GB | 35.2 GB | 34 to 36 | Apache 2.0 |
+| Muse Glimmer 1.5 30B | 32 GB | 20 GB | 17.6 GB | 34 to 36 | Apache 2.0 |
 | IBM Granite 4.2 8B | 16 GB | 11 GB | 5.3 GB | 33 to 35 | Apache 2.0 |
 | IBM Granite 4.2 3B | 8 GB | 6 GB | 2.2 GB | 29 to 31 | Apache 2.0 |
 
 The app puts that one model forward, marked "Recommended for this computer"; the others are a click away under
-"Other models", including Qwen3.5 35B-A3B (22.2 GB, 32 or 33 right), which is no longer suggested because it often
-cites a search result without opening the passage.
+"Other models". Qwen4 and Muse Glimmer 1.5 need Para 0.2.14; earlier versions suggest Inkling 2 Mini (17.6 GB, 34 to 36
+right) and NVIDIA Nemotron 3.5 Lightning 30B-A3B (25.5 GB, 32 to 35 right, OpenMDW 1.1), which are still in the list.
+Two others are no longer suggested: Qwen3.5 35B-A3B (22.2 GB, 32 or 33 right), because it often
+cites a search result without opening the passage, and gpt-oss 20B (12.1 GB, 28 to 32 right), because the smaller
+Granite 4.2 8B gets more right. gpt-oss is the one to pick for quick answers on a computer with 24 GB or a 16 GB
+graphics card: about 10 seconds each on a fast computer.
 
-Inkling 2 Mini is the most accurate in our tests (its few misses were in how it worded a right answer), but it is the
-slowest: well over a minute an answer on a fast computer, sometimes five. Granite 4.2 8B is small and nearly as accurate, also slow, about a minute
-an answer and longer on a laptop. You can pick either on a bigger computer, or the 3B on a 16 GB one if you'd rather
+Qwen4 is the quicker of the two large models, about 20 seconds an answer on a fast computer, but about one citation in
+four is from a search result it didn't open. Muse Glimmer 1.5 nearly always opens what it cites and takes about 40
+seconds. Granite 4.2 8B is small and nearly as accurate, but slow, about a minute an answer and longer on a laptop. You can pick a smaller one on a bigger computer, or the 3B on a 16 GB one if you'd rather
 have quicker answers and check them more.
 
 The small model gets more wrong: Granite 3B about one question in six. Open each cited paragraph before you rely

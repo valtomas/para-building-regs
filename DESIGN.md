@@ -225,7 +225,7 @@ buttons and pills 999 px, close buttons a 34 px circle. Spacing in multiples of 
   says "Queued" in place of the button, a mono "Next: <names>" line sits under the progress bar, and Cancel stops the
   running download and clears the ones waiting. Asking again for one that is running or waiting does nothing.
 - **Downloaded to this computer** (`#downloaded`): under the model rows, an eyebrow with the total size over an ink
-  rule, then a ruled row per model file in the models folder: the name in display type, the size in mono (with
+  rule, then a ruled row per model in the models folder (its parts and draft model together, deleted together): the name in display type, the size in mono (with
   "running now", "unfinished download" or "no longer offered"), and a danger-outline Delete that asks first. It lists
   what the model rows can't: models dropped from the catalogue and the `.part` of a download that stopped.
 - **What is a model?** (`#dlg-model-help`): a mono link at the end of the line above the model rows opens a small
