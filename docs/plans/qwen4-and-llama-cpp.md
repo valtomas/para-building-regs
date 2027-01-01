@@ -1,9 +1,9 @@
 # Plan: Qwen4 35B-A3B, Mistral 5 Nano, Muse Glimmer 1.5, and llama.cpp from b12611
 
-Status (31 December 2026): all steps are done (runs I, J and K in `docs/model-tests.md`). b13743 is pinned, and the app
+Status (1 January 2027): all steps are done (runs I, J and K in `docs/model-tests.md`). b13743 is pinned, and the app
 passes `-lv 4`. Mistral 5 Nano doesn't earn a place. Qwen4 and Muse Glimmer 1.5 are in `models.json` for apps from
-0.2.14 (parts, a draft model, start options, `min_app`), measured and tested through the built-in engine. Left: the
-version bump to 0.2.14, without which no app offers them, and the release. Written for an agent to carry out. Read
+0.2.14 (parts, a draft model, start options, `min_app`), measured and tested through the built-in engine. Released
+in 0.2.14 (1 January 2027). Written for an agent to carry out. Read
 `AGENTS.md` and `DESIGN.md` first.
 
 ## What we know (14 December 2026)

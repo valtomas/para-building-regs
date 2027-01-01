@@ -29,6 +29,9 @@ which has no room beside macOS) and says to use another engine or an online AI s
 and stops it coming back at every start.
 0.2.13 (9 December) on Linux uses the system's own libraries beside Qt and Python, so a newer graphics driver
 (Mesa 26.2) no longer stops the window opening or the engine finding the graphics card.
+0.2.14 (1 January 2027) adds Qwen4 35B-A3B (suggested from 48 GB of memory or a 24 GB graphics card) and Muse Glimmer 1.5
+30B (32 GB or a 20 GB card), moves the AI engine to llama.cpp b13743, stops suggesting gpt-oss 20B, and makes Reasoning
+Off work with Qwen4. Not yet tried: Qwen4 on a real 24 GB card, where it only just fits.
 The checks below were left open at 0.2.0. Delete this file when it's empty.
 
 ## Done at the workstation
