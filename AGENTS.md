@@ -202,7 +202,13 @@ memory, and on a Strix Halo a GPU load that didn't fit has crashed the whole sys
   the automatic one is clumsy.
 - **A new built-in model**: add it to `para/models.json` with the exact Hugging Face repo and file, size and memory
   needed. Test it answers with citations through the built-in engine before listing it. Add `"card_gb"` (card memory in GB, after the 0.5 GB reserve) where the size-based guess in `engine.memory_needed_gb`
-  is too hopeful for the card: Granite 4.2 8B has 10, so it is suggested from an 11 GB card, not an 8 GB one. To stop offering one, mark it
+  is too hopeful for the card: Granite 4.2 8B has 10, so it is suggested from an 11 GB card, not an 8 GB one. A model
+  in several files lists the rest under `"parts"` (left as they are: llama.cpp finds them beside the first), one with
+  a draft model names it in `"draft"` (started with `-md`), `"folder"` is where they sit in the repository, and
+  `"args"` are extra llama-server options (`--spec-type`, a default reasoning effort). Apps before 0.2.14 download only
+  `file`, so such an entry carries `"min_app"`, `"retired": true` and `"suggest": false` for them, and
+  `"when_supported"` (`{"retired": false, "suggest": true}`) for an app new enough (`engine.for_platform`). Ties in
+  `engine.recommend` go to the model listed first. To stop offering one, mark it
   `"retired": true` and `"suggest": false` (apps before 0.2.3 fetch this file and know only the second); don't
   delete it, or a copy someone downloaded stops working.
 - **A new API endpoint**: in `server.Handler`, return JSON through `_send`, and add a check to `tests/test_app.py`.

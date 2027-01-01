@@ -79,15 +79,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         SEEN.append(body)
-        refusal = None
+        refusal, status = None, 400
         if body.get("model") == "strict-model" and "max_tokens" in body:
             refusal = "Unsupported parameter: 'max_tokens' is not supported with this model. Use " \
                       "'max_completion_tokens' instead."
         elif body.get("model") == "strict-model" and "chat_template_kwargs" in body:
             refusal = "Unrecognized request argument supplied: chat_template_kwargs"
+        elif body.get("model") == "qwen4-model" and "reasoning_effort" in body \
+                and (body.get("chat_template_kwargs") or {}).get("enable_thinking") is False:
+            status = 500  # llama.cpp's answer when a model's template raises an error
+            refusal = "Error: Jinja Exception: Conflicting thinking settings: enable_thinking=false with " \
+                      "reasoning_effort=low."
         if refusal:
             data = json.dumps({"error": {"message": refusal}}).encode()
-            self.send_response(400)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

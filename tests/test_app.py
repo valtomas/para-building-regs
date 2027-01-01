@@ -449,6 +449,18 @@ before = len(fake_llm.SEEN)
 list(strict.stream([{"role": "user", "content": "Reply with just: OK"}], max_tokens=50, reasoning="off"))
 check(len(fake_llm.SEEN) == before + 1, "and the next request is right first time")
 
+# Qwen4's template refuses thinking off beside an effort, with a 500: thinking must still be off in the second request
+for model, effort in (("qwen4-model", None), ("fake-model", "low")):
+    client = Client(fake_url, model=model)
+    for n in (1, 2):
+        before = len(fake_llm.SEEN)
+        said = "".join(e["text"] for e in client.stream([{"role": "user", "content": "Reply with just: OK"}],
+                                                         reasoning="off") if e["type"] == "content")
+        last = fake_llm.SEEN[-1]
+        check(said == "OK" and last.get("chat_template_kwargs") == {"enable_thinking": False}
+              and last.get("reasoning_effort") == effort, f"{model}: thinking is off (request {n})")
+    check(len(fake_llm.SEEN) == before + 1, f"{model}: the second request is right first time")
+
 # which CUDA build an NVIDIA card can run, from nvidia-smi's driver version and compute capability
 check(eng.cuda_kind("580.95.05, 8.9\n") == "cuda-13", "a recent driver and card: CUDA 13")
 check(eng.cuda_kind("580.95.05, 6.1") == "cuda-12", "a card from before 2018 stays on CUDA 12, whatever the driver")
@@ -476,7 +488,7 @@ if os.name != "nt":  # the stand-in llama-server is a script with a shebang
     import shutil  # noqa: E402
 
     bundled = server.engine.bundled
-    pin_model = eng.catalog()["models"][0]
+    pin_model = next(m for m in eng.catalog()["models"] if len(eng.model_files(m)) == 1)  # one file to fake
     shipped = eng.catalog()
     SCRIPT = """#!{py}
 import sys
@@ -636,6 +648,17 @@ http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--por
     check(check_engine_update() is None, "a pin that needs a later app than this one is not offered")
     pin("b2", min_app="0.1.0")
     check(check_engine_update()["tag"] == "b2", "one that needs an earlier app is")
+    real_key = bundled._build_key
+    bundled._build_key = lambda gpu: "darwin-x86_64"  # an Intel Mac: llama.cpp publishes nothing for it after b13171
+    check(check_engine_update() is None, "a computer with no build in the pin is offered no update, and keeps its own")
+    try:
+        bundled._fetch_build(eng.Job("engine", "test"), "darwin-x86_64")
+        said = ""
+    except eng.EngineError as e:
+        said = str(e)
+    check("isn't available for this computer" in said and "online AI service" in said,
+          "and a first install there says to use another engine")
+    bundled._build_key = real_key
     pin("latest")
     check(check_engine_update() is None, "'latest' is never compared with the build installed")
     pin("b2")
@@ -1364,7 +1387,7 @@ check(rel["tag_name"] == "b2" and asset["name"].startswith("llama-b2"), "finds t
 
 # the suggested model: the biggest that fits, but never one a smaller model beat in our tests
 picks = {ram: (engine.recommend(ram=ram, card=0) or {}).get("id") for ram in (4, 8, 12, 16, 24, 32, 64)}
-check(picks[4] is None and picks[16] == "granite-4.2-8b" and picks[64] == "nemotron-3.5-lightning-30b",
+check(picks[4] is None and picks[16] == picks[24] == "granite-4.2-8b" and picks[64] == "nemotron-3.5-lightning-30b",
       "the suggested model is the biggest that fits this computer's memory")
 check(picks[8] == picks[12] == "granite-4.2-3b", "a model that a smaller one beat is never suggested")
 mac = engine.for_platform({"models": [dict(m) for m in engine.catalog()["models"]]}, mac=True)["models"]
@@ -1375,15 +1398,31 @@ check(all(m["min_ram_gb"] >= 16 for m in mac) and mac_picks[8] is None and mac_p
 # a graphics card comes first: 128 GB of system memory doesn't make a model that spills off a 12 GB card the pick
 cards = {gb: (engine.recommend(ram=128, card=engine.card_memory_gb([{"total_gb": gb}])) or {}).get("id")
          for gb in (6, 8, 12, 16, 24, 32)}
-check(cards[6] == cards[8] == "granite-4.2-3b" and cards[12] == "granite-4.2-8b" and cards[16] ==
-      "gpt-oss-20b" and cards[24] == "inkling-2-mini" and cards[32] == "nemotron-3.5-lightning-30b",
+check(cards[6] == cards[8] == "granite-4.2-3b" and cards[12] == cards[16] == "granite-4.2-8b" and cards[24] == "inkling-2-mini" and cards[32] == "nemotron-3.5-lightning-30b",
       f"with a graphics card, the suggested model is the biggest that fits on the card {cards}")
 check(all(engine.recommend(ram=128, card=engine.card_memory_gb([{"total_gb": gb}]))["id"] == want
-          for gb, want in ((10, "granite-4.2-3b"), (11, "granite-4.2-8b"), (20, "gpt-oss-20b"), (24, "inkling-2-mini"))),
+          for gb, want in ((10, "granite-4.2-3b"), (11, "granite-4.2-8b"), (20, "granite-4.2-8b"), (24, "inkling-2-mini"))),
       "the 8B is suggested from an 11 GB card (a 2080 Ti), not from a 10 GB one, and never from the 8 GB of a Quadro RTX 4000")
 check(engine.recommend(ram=16, card=engine.card_memory_gb([{"total_gb": 2}])) is not None and
       not engine.fits_card({"size_gb": 2.2}, 2 - engine.CARD_RESERVE_GB),
       "a card too small for any model falls back to system memory")
+# models only a later app can download (in parts, or with a draft model): older apps that fetch this catalogue see them
+# as retired, and an app new enough offers and suggests them
+raw = json.load(open(engine.CATALOG_PATH, encoding="utf-8"))
+later = [m["id"] for m in raw["models"] if m.get("min_app")]
+old_app = engine.for_platform(json.loads(json.dumps(raw)), mac=False, version="0.2.13")["models"]
+new_app = engine.for_platform(json.loads(json.dumps(raw)), mac=False, version=raw["models"][0]["min_app"])["models"]
+check(later and all(m.get("retired") and m.get("suggest") is False for m in raw["models"] if m["id"] in later)
+      and all(len(engine.model_files(m)) == 1 for m in raw["models"] if not m.get("min_app")),
+      "every model in more than one file is marked retired for the apps that would download only its first file")
+check(all(m.get("retired") for m in old_app if m["id"] in later)
+      and not any(m.get("retired") for m in new_app if m["id"] in later), "an app new enough takes them as offered")
+new_picks = {ram: (engine.recommend(new_app, ram=ram, card=0) or {}).get("id") for ram in (16, 32, 64)}
+new_cards = {gb: (engine.recommend(new_app, ram=128, card=engine.card_memory_gb([{"total_gb": gb}])) or {}).get("id")
+             for gb in (16, 20, 24, 32)}
+check(new_picks == {16: "granite-4.2-8b", 32: "muse-glimmer-1.5-30b", 64: "qwen4-35b-a3b"}
+      and new_cards == {16: "granite-4.2-8b", 20: "muse-glimmer-1.5-30b", 24: "qwen4-35b-a3b", 32: "qwen4-35b-a3b"},
+      f"then Glimmer is suggested from 32 GB or a 20 GB card, Qwen4 from 48 GB or a 24 GB card {new_picks} {new_cards}")
 strix = [{"name": "AMD graphics", "vendor": "AMD", "total_gb": 0.5, "free_gb": 0.3}]
 with_card = strix + [{"name": "NVIDIA GeForce RTX 4070", "vendor": "NVIDIA", "total_gb": 12, "free_gb": 11}]
 check(engine.shared_graphics(strix, apple=False) == "AMD graphics" and
@@ -1401,11 +1440,14 @@ with open(log, "wb") as f:
     f.write(b"load_tensors: offloaded 49/49 layers to GPU\nserver is listening\n")
 check(engine._offloaded(log, start) == [49, 49] and engine._offloaded(log, os.path.getsize(log)) is None,
       "reads where this run's layers went from llama.cpp's log")
+with open(log, "wb") as f:
+    f.write(b"load_tensors: offloaded 20/53 layers to GPU\nload_tensors: offloaded 6/6 layers to GPU\n")
+check(engine._offloaded(log, 0) == [20, 53], "with a draft model, the layers counted are the model's, not the draft's")
 
 # downloaded models: every model file is listed with its size, and only those can be deleted
 models_dir = engine.Bundled().models_dir
 os.makedirs(models_dir, exist_ok=True)
-listed_model = engine.catalog()["models"][0]
+listed_model = next(m for m in engine.catalog()["models"] if len(engine.model_files(m)) == 1)
 for name, size in ((listed_model["file"], 3000), ("dropped-model.gguf", 2000), (listed_model["file"] + ".part", 1000),
                    ("notes.txt", 10)):
     with open(os.path.join(models_dir, name), "wb") as f:
@@ -1427,6 +1469,61 @@ check(left == {listed_model["file"]} and os.path.exists(os.path.join(models_dir,
       "deletes a model no longer offered and an unfinished download")
 for name in (listed_model["file"], "notes.txt"):
     os.remove(os.path.join(models_dir, name))
+# a model in parts, with a draft model: every file is downloaded with its own checksum, under one progress bar, is
+# listed as one model and deleted together
+in_parts = {"id": "split-model", "name": "Split model", "repo": "someone/split-GGUF", "folder": "Q4",
+         "file": "split-00001-of-00002.gguf", "parts": ["split-00002-of-00002.gguf"], "draft": "draft-split.gguf",
+         "args": ["--spec-type", "draft-dflash2"], "size_gb": 0}
+fetched, seen = [], []
+real_catalog, real_info, real_dl = engine.catalog, engine._hf_file_info, engine._download
+engine.catalog = lambda: {"models": [in_parts], "llama_cpp": {}}
+engine._hf_file_info = lambda repo, path: (1000, "ab" * 32)
+
+
+def fake_download(url, dest, job, expect_size=None, sha256=None):
+    seen.append(job.view()["done"])
+    fetched.append((url, os.path.basename(dest), expect_size, sha256))
+    with open(dest, "wb") as f:
+        f.write(b"\0" * expect_size)
+
+
+engine._download = fake_download
+splitter_b = engine.Bundled()
+splitter_b.server_path = lambda: "llama-server"  # the engine is here: only the model is downloaded
+with open(os.path.join(models_dir, "split-00001-of-00002.gguf"), "wb") as f:
+    f.write(b"\0" * 1000)  # the first part is here from a download that stopped after it
+check(not splitter_b.has_model(in_parts) and "split-model" not in splitter_b.installed_models(),
+      "a model with a part missing isn't installed")
+job = engine.Job("install", "Split model")
+splitter_b._install(job, in_parts, True)
+check(job.state == "done" and [f[1] for f in fetched] == ["split-00002-of-00002.gguf", "draft-split.gguf"]
+      and all(f[0].startswith("https://huggingface.co/someone/split-GGUF/resolve/main/Q4/") and f[2] == 1000 and f[3]
+              for f in fetched) and seen == [1000, 2000] and job.view()["total"] == 3000,
+      f"downloads only the files not yet here, from the repository's folder, each checked, on one bar {fetched} {seen}")
+rows = [d for d in splitter_b.downloaded() if d["id"] == "split-model"]
+check(splitter_b.has_model(in_parts) and len(rows) == 1 and len(rows[0]["files"]) == 3,
+      "and once all are here it is installed, and listed as one model")
+check(engine.model_files(in_parts)[0] == ("Q4/split-00001-of-00002.gguf", "split-00001-of-00002.gguf"),
+      "the first file is the one the engine is given: llama.cpp finds the other parts beside it")
+if os.name != "nt":  # what the engine is started with: the first part, the draft model, then the model's options
+    argv = os.path.join(TMP, "argv.txt")
+    fake_args = os.path.join(TMP, "llama-server-args")
+    with open(fake_args, "w") as f:
+        f.write(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {argv}\n")
+    os.chmod(fake_args, 0o755)
+    try:
+        splitter_b._launch(fake_args, in_parts, 32768)
+    except engine.EngineError:  # it exits at once, as an engine that can't load would
+        pass
+    args = open(argv).read().split("\n")
+    check(args[args.index("-m") + 1] == os.path.join(models_dir, "split-00001-of-00002.gguf")
+          and args[args.index("-md") + 1] == os.path.join(models_dir, "draft-split.gguf")
+          and args[args.index("--spec-type") + 1] == "draft-dflash2" and "-ngl" not in args,
+          f"the engine is given the first part, the draft model and the model's own options {args}")
+splitter_b.remove_file(rows[0]["file"])
+check(not any(os.path.exists(os.path.join(models_dir, n)) for _p, n in engine.model_files(in_parts)),
+      "deleting it deletes every file of it")
+engine.catalog, engine._hf_file_info, engine._download = real_catalog, real_info, real_dl
 retired =[m for m in engine.catalog()["models"] if m.get("retired")]
 check(retired and all(m["id"] not in picks.values() for m in retired),
       "a retired model stays in the catalogue, for copies already downloaded, and is never suggested")

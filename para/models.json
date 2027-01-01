@@ -2,10 +2,9 @@
   "version": 1,
   "llama_cpp": {
     "repo": "ggml-org/llama.cpp",
-    "tag": "b13171",
+    "tag": "b13743",
     "assets": {
       "darwin-arm64": "bin-macos-arm64\\.(zip|tar\\.gz)$",
-      "darwin-x86_64": "bin-macos-x64\\.(zip|tar\\.gz)$",
       "windows-gpu": "bin-win-vulkan-x64\\.zip$",
       "windows-cpu": "bin-win-cpu-x64\\.zip$",
       "windows-arm64": "bin-win-cpu-arm64\\.zip$",
@@ -23,6 +22,44 @@
   },
   "models": [
     {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "folder": "UD-Q4_K_M",
+      "file": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+      "parts": ["Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"],
+      "size_gb": 35.2,
+      "min_ram_gb": 48,
+      "card_gb": 23.3,
+      "context": 32768,
+      "licence": "Apache 2.0",
+      "about": "Got nearly every one of our test questions right, in about 20 seconds an answer on a fast computer. About one citation in four is from a search result without opening the passage, which the app points out. For 48 GB or more, or a 24 GB graphics card.",
+      "tested": "34 to 36 of 36",
+      "min_app": "0.2.14",
+      "retired": true,
+      "suggest": false,
+      "when_supported": {"retired": false, "suggest": true}
+    },
+    {
+      "id": "muse-glimmer-1.5-30b",
+      "name": "Muse Glimmer 1.5 30B",
+      "repo": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+      "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "draft": "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "args": ["--spec-type", "draft-dflash2", "--chat-template-kwargs", "{\"reasoning_effort\":\"medium\"}"],
+      "size_gb": 17.6,
+      "min_ram_gb": 32,
+      "card_gb": 19,
+      "context": 32768,
+      "licence": "Apache 2.0",
+      "about": "As accurate as the largest in our tests, and it nearly always opens the passage it cites. About 40 seconds an answer on a fast computer. For 32 GB or more, or a 20 GB graphics card.",
+      "tested": "34 to 36 of 36",
+      "min_app": "0.2.14",
+      "retired": true,
+      "suggest": false,
+      "when_supported": {"retired": false, "suggest": true}
+    },
+    {
       "id": "inkling-2-mini",
       "name": "Inkling 2 Mini",
       "repo": "ggml-org/Inkling-2-Mini-GGUF",
@@ -32,7 +69,7 @@
       "card_gb": 23,
       "context": 32768,
       "licence": "Apache 2.0",
-      "about": "The most accurate in our tests. It sometimes cites from a search result without opening the passage, which the app points out. Slow: well over a minute an answer, sometimes five. For 32 GB or more.",
+      "about": "Among the most accurate in our tests. It sometimes cites from a search result without opening the passage, which the app points out. Slow: about 45 seconds an answer on a fast computer, sometimes several minutes. For 32 GB or more.",
       "tested": "34 to 36 of 36"
     },
     {
@@ -44,7 +81,7 @@
       "min_ram_gb": 48,
       "context": 32768,
       "licence": "OpenMDW 1.1",
-      "about": "The most careful in our tests: it opens the passage before it cites it. Best choice for 48 GB or more.",
+      "about": "Quick and careful: about 20 seconds an answer on a fast computer, and it opens the passage before it cites it most of the time. For 48 GB or more.",
       "tested": "32 to 35 of 36"
     },
     {
@@ -68,9 +105,10 @@
       "size_gb": 12.1,
       "min_ram_gb": 24,
       "context": 32768,
-      "about": "OpenAI's open-weight reasoning model. Opens the passage before it cites it. For 24 GB or more.",
+      "suggest": false,
+      "about": "The quick choice: about 10 seconds an answer on a fast computer. Got fewer of our test questions right than the smaller Granite 8B, so check each answer against the paragraph it cites. For 24 GB or more.",
       "licence": "Apache 2.0",
-      "tested": "32 of 36"
+      "tested": "28 to 32 of 36"
     },
     {
       "id": "granite-4.2-8b",

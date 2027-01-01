@@ -111,7 +111,7 @@ class Client:
         self.base = base_url.rstrip("/")
         self.key, self.model = api_key, model
         # what this server turned out not to take, so a turn's later requests aren't each refused first
-        self.length_field, self.bare = "max_tokens", False
+        self.length_field, self.bare, self.no_effort = "max_tokens", False, False
 
     def _request(self, path, body=None, timeout=30):
         headers = {"Content-Type": "application/json"}
@@ -154,7 +154,8 @@ class Client:
         if reasoning == "off":
             # Understood by llama.cpp/Qwen templates and ignored by servers that don't know it.
             body["chat_template_kwargs"] = {"enable_thinking": False}
-            body["reasoning_effort"] = "low"
+            if not self.no_effort:
+                body["reasoning_effort"] = "low"  # for models whose thinking can only be turned down (gpt-oss)
         elif reasoning == "on":
             body["chat_template_kwargs"] = {"enable_thinking": True}
         if extra:
@@ -168,6 +169,13 @@ class Client:
                 resp = self._request("/chat/completions", body, timeout=900)
                 break
             except EngineError as e:
+                if "reasoning_effort" in body and "chat_template_kwargs" in body and e.status in (400, 422, 500) \
+                        and re.search(r"enable_thinking|reasoning_effort", str(e)):
+                    # Qwen4's template takes thinking off and an effort as a contradiction, and llama.cpp passes that
+                    # on as a 500. Keep the one that turns thinking off.
+                    self.no_effort = True
+                    body.pop("reasoning_effort")
+                    continue
                 if not re.search(r"\b(400|422)\b", str(e)):
                     raise
                 if "max_tokens" in body and "max_tokens" in str(e):

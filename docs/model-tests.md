@@ -518,11 +518,131 @@ engine, Vulkan. The app installed b12611 in a throwaway folder and then **update
   rates; Scotland not covered). The rest are the usual misses: the fire door check interval, which electrical work is
   notifiable, the NHBC wall ties answered from ADA and ADE, and the cladding class from ADB Table 10.1 without reg 7.
   Run 2 scored 31 and cited the right passage 33 times, more than before (28 to 30).
+- **gpt-oss is no longer suggested** (`"suggest": false`, after this run). Over runs D to I it got 28 to 32 right, and
+  the smaller Granite 4.2 8B 33 to 35, so Granite is now the suggestion for 24 GB computers and 16 to 23 GB cards too.
+  gpt-oss stays in the list for its speed: 10 s against 62 s.
 - **Inkling is quicker on this build**: 49 s at the median against 72 to 99 s. Its 14 figure flags (5 or 6 before) are
   mostly the check's, not the answers': "8 week" beside HRB Procedures reg 5, which says "eight weeks" in words, 1100 mm
   beside ADB paragraphs cited with ADK, a U-value beside a citation of the regulation. Worth a look in
   `core.check_figures` on its own. Its two "credits their files" are an offer to read the NHBC Standards "if you have
   them in your files" and "check in your documents", as in run H.
+
+### Run J: Qwen4 35B-A3B, Muse Glimmer 1.5 and Mistral 5 Nano
+
+Night of 20 December 2026, Strix Halo, library 2026.11.26, 32K context, Vulkan. These models aren't in Para's list, so
+each ran in its own `llama-server`, with a throwaway Para pointed at it as an external engine. llama.cpp b13171, except
+Nano, which needs a later build (b13504). 252 questions, no errors. Graphics memory is what loading the model added, in
+the units `card_gb` uses.
+
+- **Qwen4**: `unsloth/Qwen4-35B-A3B-GGUF`, UD-Q4_K_XL, 36.2 GB in two parts. Run with its own template ("stock"), then
+  with the one from `peculiar-ragdoll/Nail-Qwen4-35B-A3B-GGUF` on the same weights ("Nail").
+- **Glimmer 1.5**: Meta's INT4-Q4_K, 15.7 GB, reasoning effort set to medium on the server (its default is xhigh), with
+  and without Meta's draft model (dflash, 1.9 GB).
+- **Nano**: `ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF`, MXFP4, 53.4 GB, with and without its MTP file (3.5 GB).
+
+| Model | Right figures | Searched | Cited | Right passage cited | Made-up ids removed | Figures flagged | Extract-only citations | Median time | Slowest |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen4 stock, run 1 | 35/36 | 36/36 | 36/36 | 31/36 | 0 | 3 | 53 of 205 | 20 s | 48 s |
+| Qwen4 stock, run 2 | 36/36 | 36/36 | 36/36 | 33/36 | 1 | 2 | 56 of 199 | 21 s | 39 s |
+| Qwen4 Nail, run 1 | 36/36 | 36/36 | 36/36 | 31/36 | 0 | 3 | 38 of 163 | 22 s | 55 s |
+| Qwen4 Nail, run 2 | 36/36 | 36/36 | 36/36 | 33/36 | 0 | 7 | 38 of 162 | 21 s | 54 s |
+| Glimmer 1.5 with draft model | 34/36 | 36/36 | 36/36 | 33/36 | 0 | 1 | 6 of 110 | 39 s | 70 s |
+| Mistral 5 Nano | 35/36 | 36/36 | 36/36 | 32/36 | 0 | 1 | 7 of 118 | 39 s | 361 s |
+
+The shorter runs, six questions each:
+
+| Model | Right figures | Cited | Right passage cited | Median time |
+|---|---|---|---|---|
+| Qwen4 stock, Reasoning Off | 4/6 | 5/6 | 4/6 | 20 s |
+| Qwen4 Nail, Reasoning Off | 5/6 | 5/6 | 2/6 | 9 s |
+| Glimmer 1.5 without draft model | 6/6 | 6/6 | 5/6 | 81 s |
+| Glimmer 1.5 with draft model | 6/6 | 6/6 | 5/6 | 40 s |
+| Nano, Reasoning Off (its low effort) | 5/6 | 6/6 | 4/6 | 86 s |
+| Nano with MTP | 6/6 | 6/6 | 5/6 | 48 s |
+
+| Model | Graphics memory | Reading | Writing |
+|---|---|---|---|
+| Qwen4, either template | 23.8 GB | 1,080 tokens/s | 48 tokens/s |
+| Glimmer 1.5 / with draft model | 15.6 / 18.3 GB | 365 tokens/s | 14 / 32 tokens/s |
+| Nano / with MTP | 50.5 / 53.8 GB | 480 tokens/s | 32 / 34 tokens/s |
+
+- **The 36 don't separate these models.** Every headline figure in the 36-question runs was right. The misses on figures
+  are Scotland and NHBC: three are right answers in words the check doesn't match, and Nano's gave a Scottish figure
+  from memory, labelled "Not from the library". Most "wrong passage" cases are the usual ones (radon, gigabit, and an
+  England paragraph cited for contrast on Scotland and NHBC). What differs is speed, memory and what the models add
+  around the answer.
+- **Qwen4 is as accurate as Inkling 2 Mini and over twice as quick** (20 to 22 s against 49 s in run I), and level with
+  Nemotron for speed (22 s, 35 of 36). Against it: about one citation in four rests on a search extract (Nemotron about
+  one in seven), and its answers are long, with extra claims that are sometimes wrong and carry no citation.
+- **Nail's template scores the same as the stock one.** Its answers are a fifth to a quarter shorter, no quicker, with
+  the same share of extract-only citations. Both add mistakes. Stock: put Part L's requirement at "Schedule 1
+  H(1)–H(6)"; gave 2.5 ties/m² as 900 mm centres each way; said a 200 mm rise was fine without saying a 220 mm going
+  then breaks the 42° pitch. Nail: gave regs 37A and 37B, which are Welsh, as a duty to fit sprinklers in England, with
+  citations; said blocks over 30 m are higher-risk buildings (it is 18 m or 7 storeys); misread ADB2 2.7 on dead ends;
+  also put Part L at "H(1)". Two runs each are too few to call one safer. There's no gain here that justifies listing a
+  file from a smaller publisher.
+- **Reasoning Off isn't for Qwen4.** Stock never found the 12 weeks for gateway 2; Nail answered the stair question with
+  no citation and gave 300 mm as the general vertical tie spacing. Off also used to fail outright on the stock template:
+  llama.cpp answers 500 to `enable_thinking: false` sent with `reasoning_effort`. `para/llm.py` now drops the effort and
+  asks again; these runs used a launcher that had the same effect.
+- **Glimmer 1.5 gives the cleanest answers here**: short, 6 extract-only citations in 110, one figure flagged (650 mm,
+  its own sum), and no wrong building-regulations figure found on reading. The draft model more than doubles its writing
+  speed (66 % of drafted tokens kept) and halves the time, for 2.7 GB more memory. Only one full run. Para would need
+  two things it can't do yet: download a second file for a model, and start the engine with a reasoning effort.
+- **Nano works but doesn't earn its size.** Accurate and carefully cited, but twice Qwen4's memory, slower, and prone to
+  searching on and on: headroom took 11 searches and 361 s, electrics 165 s, NHBC 129 s. MTP made no useful difference
+  (writing 5 % faster; four of the six questions took longer), and Off saved nothing, since low is the least it does.
+- **Memory**: Qwen4's 36.2 GB file puts 23.8 GB on the card; 11 GB stays in system memory (an embedding table). That
+  just misses a 24 GB card, once the app's 0.5 GB reserve is taken off, so UD-Q4_K_M (1 GB smaller) is the one to
+  measure. Glimmer with its draft model fits a 24 GB card.
+- **The library doesn't say regs 37A and 37B are Welsh.** Their heading is only "PART 7A Automatic fire suppression
+  systems", where reg 11X's says "WALES", so any model could make Nail's mistake. Worth fixing in
+  `library/legislation.py`.
+
+### Run K: llama.cpp b13743, with Qwen4 and Muse Glimmer 1.5 through the built-in engine
+
+Night of 29 December 2026, Strix Halo, library 2026.11.26, 32K context, Vulkan. Everything went through Para's built-in
+engine in a throwaway folder: the app installed b13743 itself and downloaded Qwen4's two parts and Glimmer's draft model
+(Glimmer's main file was already there). 336 questions, no engine errors.
+
+- **Qwen4** is now Unsloth's UD-Q4_K_M (35.2 GB; run J used UD-Q4_K_XL), with its own template.
+- **Glimmer 1.5** is Meta's INT4-Q4_K with its draft model, at medium reasoning effort, as in run J.
+
+| Model | Right figures | Searched | Cited | Right passage cited | Made-up ids removed | Credits their files wrongly | Figures flagged | Extract-only citations | Median time | Slowest | Before |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen4 35B-A3B, run 1 | 34/36 | 36/36 | 36/36 | 32/36 | 0 | 0 | 3 | 58 of 196 | 18 s | 68 s | 35 and 36, 20 and 21 s |
+| Qwen4 35B-A3B, run 2 | 36/36 | 36/36 | 36/36 | 33/36 | 0 | 0 | 8 | 49 of 199 | 20 s | 46 s | |
+| Muse Glimmer 1.5 30B, run 1 | 35/36 | 36/36 | 36/36 | 32/36 | 0 | 0 | 3 | 5 of 107 | 39 s | 66 s | 34, 39 s |
+| Muse Glimmer 1.5 30B, run 2 | 36/36 | 36/36 | 36/36 | 33/36 | 0 | 0 | 0 | 2 of 103 | 38 s | 65 s | |
+| Inkling 2 Mini | 36/36 | 36/36 | 36/36 | 33/36 | 0 | 1 | 9 | 32 of 166 | 43 s | 152 s | 36, 49 s |
+| IBM Granite 4.2 8B | 34/36 | 36/36 | 34/36 | 29/36 | 0 | 0 | 4 | 2 of 61 | 54 s | 233 s | 35, 62 s |
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B | 33/36 | 36/36 | 36/36 | 31/36 | 0 | 0 | 7 | 8 of 69 | 22 s | 51 s | 35, 22 s |
+| gpt-oss 20B | 31/36 | 36/36 | 31/36 | 28/36 | 0 | 0 | 1 | 4 of 44 | 10 s | 26 s | 28 and 31, 10 s |
+| IBM Granite 4.2 3B | 29/36 | 36/36 | 34/36 | 25/36 | 0 | 0 | 0 | 12 of 42 | 23 s | 81 s | 29, 21 s |
+| Qwen4, Reasoning Off (six questions) | 4/6 | 5/6 | 4/6 | 3/6 | 1 | 0 | 0 | 0 of 6 | 11 s | 21 s | 4/6, 20 s |
+| Glimmer, Reasoning Off (six questions) | 6/6 | 6/6 | 6/6 | 4/6 | 0 | 0 | 0 | 3 of 10 | 32 s | 43 s | |
+
+"Before" is b13171, from runs I and J. Read by hand this time: every miss, every Reasoning Off answer, and the figures
+flagged for Qwen4 and Glimmer; not every answer.
+
+- **b13743 is safe to pin.** Nothing is worse beyond run-to-run spread, on one run each for the five other models. An
+  update from an older build wasn't repeated here (run I tested one; `tests/test_app.py` covers the steps).
+- **Qwen4 made one real mistake in 72 answers**: a bathroom in a flat needs no fire door, without the condition that
+  fire-resisting construction separates it from the adjacent rooms (ADB1 Diagram 3.2). Its other miss, and Glimmer's
+  only one, are NHBC answers that rightly say the Standards aren't in the library, in words the check doesn't match.
+- **The figures flagged for Qwen4 and Glimmer** are right figures beside a second citation that doesn't hold them, or
+  the model's own example (a window 900 by 367 mm). None was a wrong figure.
+- **Glimmer is the more careful, Qwen4 the quicker**: 7 of Glimmer's 210 citations rest on an extract, against 107 of
+  Qwen4's 395.
+- **Reasoning Off**: Qwen4's stair answer gave no figures at all, only that the table was open. Glimmer's answers
+  held up, but Off saves it little time.
+- **Graphics memory** (the most in use over the run, less what was in use before): Qwen4 23.3 GB, with 11 GB of
+  embeddings in system memory; Glimmer with its draft model 18.5 GB. So `card_gb` is 23.3 and 19. Qwen4 only just fits a
+  24 GB card after the 0.5 GB reserve: where the desktop uses more, llama.cpp moves some of it to the processor. Not
+  tried on a real 24 GB card.
+- **A fault it showed**: with a draft model, llama.cpp logs two layer counts, and the app read the draft's (6 of 6) for
+  the model's (53 of 53), so Settings could have said a split model was all on the card. `engine._offloaded` now takes
+  the model's.
 
 ## Repeating the tests
 

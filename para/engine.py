@@ -44,9 +44,15 @@ def catalog():
     return {"models": [], "llama_cpp": {}}
 
 
-def for_platform(data, mac=None):
-    """The catalogue as it applies here: on a Mac, no model needs less than MAC_MIN_RAM_GB, so the memory shown, the
-    suggestion and the check before starting all say the same."""
+def for_platform(data, mac=None, version=None):
+    """The catalogue as it applies here. A model that only this app or a later one can download ("min_app": one in
+    several files, or with a draft model) is listed as retired and not suggested, so the apps before it, which fetch
+    the same file and would download only its first file, never offer it; an app new enough takes "when_supported"
+    in place of that ({"retired": false, "suggest": true}). On a Mac, no model needs less than MAC_MIN_RAM_GB, so the
+    memory shown, the suggestion and the check before starting all say the same."""
+    version = VERSION if version is None else version
+    data["models"] = [{**m, **m.get("when_supported", {})} if m.get("min_app") and not newer(m["min_app"], version)
+                      else m for m in data["models"]]
     mac = sys.platform == "darwin" if mac is None else mac
     if mac:
         data["models"] = [{**m, "min_ram_gb": max(m.get("min_ram_gb", 0), MAC_MIN_RAM_GB)} for m in data["models"]]
@@ -258,6 +264,15 @@ def free_vram_gb():
     return sum(c["free_gb"] for c in cards)
 
 
+def model_files(model):
+    """[(path on Hugging Face, name in the models folder)] of everything a model needs: its file, the rest of it if
+    it comes in parts ("parts": llama.cpp finds them beside the first, named -00002-of-00002 and so on), and a draft
+    model that writes ahead for it ("draft"). "folder" is where they are in the repository."""
+    folder = model.get("folder", "").strip("/")
+    names = [model["file"], *model.get("parts", []), *([model["draft"]] if model.get("draft") else [])]
+    return [(f"{folder}/{n}" if folder else n, n) for n in names]
+
+
 def memory_needed_gb(model):
     """About what a model takes once loaded: its file, plus the context and the engine's working memory."""
     return model.get("size_gb", 0) * 1.1 + 1.5
@@ -450,11 +465,13 @@ class Job:
     def __init__(self, kind, label):
         self.kind, self.label = kind, label
         self.done = self.total = 0
+        self.before = self.whole = 0  # a model in several files: bytes of the files already here, and of all of them
         self.state, self.error, self.note, self.started = "running", "", "", time.time()
         self.cancel = threading.Event()
 
     def view(self):
-        return {"kind": self.kind, "label": self.label, "done": self.done, "total": self.total,
+        total = max(self.whole, self.before + self.total)
+        return {"kind": self.kind, "label": self.label, "done": self.before + self.done, "total": total,
                 "state": self.state, "error": self.error, "note": self.note}
 
 
@@ -705,28 +722,42 @@ class Bundled:
     def model_path(self, model):
         return os.path.join(self.models_dir, model["file"])
 
+    def has_model(self, model):
+        """Whether all of a model is here: every part, and its draft model if it has one."""
+        return all(os.path.exists(os.path.join(self.models_dir, name)) for _path, name in model_files(model))
+
     def installed_models(self):
-        return [m["id"] for m in catalog()["models"] if os.path.exists(self.model_path(m))]
+        return [m["id"] for m in catalog()["models"] if self.has_model(m)]
 
     def downloaded(self):
         """Every model file in the models folder, with its size: the catalogue's, and also ones a newer catalogue no
         longer lists and unfinished downloads (.part), which take gigabytes and have no row of their own."""
-        by_file = {m["file"]: m for m in catalog()["models"]}
+        by_file = {name: m for m in catalog()["models"] for _path, name in model_files(m)}
         running = self.proc is not None and self.proc.poll() is None
         try:
             names = sorted(os.listdir(self.models_dir))
         except OSError:
             return []
-        out = []
+        out, rows = [], {}
         for name in names:
             path = os.path.join(self.models_dir, name)
             base = name[:-len(".part")] if name.endswith(".part") else name
             if not base.endswith(".gguf") or not os.path.isfile(path):
                 continue
             m = by_file.get(base)
-            out.append({"file": name, "gb": round(os.path.getsize(path) / 2**30, 1), "id": m and m["id"],
-                        "name": m["name"] if m else base, "partial": name != base,
-                        "in_use": bool(running and m and m["id"] == self.model_id)})
+            row = rows.get(m["id"]) if m and name == base else None
+            if row:  # another file of a model already listed (a part, its draft model): one row, one Delete
+                row["files"].append(name)
+                row["bytes"] += os.path.getsize(path)
+                continue
+            row = {"file": name, "files": [name], "bytes": os.path.getsize(path), "id": m and m["id"],
+                   "name": m["name"] if m else base, "partial": name != base,
+                   "in_use": bool(running and m and m["id"] == self.model_id)}
+            if m and name == base:
+                rows[m["id"]] = row
+            out.append(row)
+        for row in out:
+            row["gb"] = round(row.pop("bytes") / 2**30, 1)
         return out
 
     def remove_file(self, name):
@@ -740,7 +771,8 @@ class Bundled:
             if self.users:
                 raise EngineError("The AI engine is answering with this model. Delete it once the answer is done.")
             self.stop()
-        os.remove(os.path.join(self.models_dir, entry["file"]))
+        for name in entry["files"]:
+            os.remove(os.path.join(self.models_dir, name))
 
     def status(self):
         running = self.proc is not None and self.proc.poll() is None
@@ -815,15 +847,22 @@ class Bundled:
             if not self.server_path():
                 job.label = "AI engine (llama.cpp)"
                 self._install_server(job, gpu)
-            path = self.model_path(model)
-            if not os.path.exists(path):
+            if not self.has_model(model):
                 need = model.get("size_gb", 0) + 1
                 if free_disk_gb(self.models_dir) < need:
                     raise EngineError(f"Not enough free disk space: {model['name']} needs about {need:.0f} GB.")
                 job.label = model["name"]
-                url = f"https://huggingface.co/{model['repo']}/resolve/main/{model['file']}?download=true"
-                size, sha = _hf_file_info(model["repo"], model["file"])
-                _download(url, path, job, expect_size=size, sha256=sha)
+                files = [(path, os.path.join(self.models_dir, name), *_hf_file_info(model["repo"], path))
+                         for path, name in model_files(model)]
+                # one bar for the whole model: the files already here count as done
+                job.whole = sum(size or 0 for _p, _d, size, _sha in files)
+                for path, dest, size, sha in files:
+                    if not os.path.exists(dest):
+                        job.done = job.total = 0
+                        _download(f"https://huggingface.co/{model['repo']}/resolve/main/{path}?download=true", dest,
+                                  job, expect_size=size, sha256=sha)
+                    job.before += size or os.path.getsize(dest)
+                job.done = job.total = 0
             job.state = "done"
         except Exception as e:  # noqa: BLE001
             job.state, job.error = "error", str(e) or e.__class__.__name__
@@ -889,6 +928,10 @@ class Bundled:
         info = catalog().get("llama_cpp") or {}
         repo, tag = info.get("repo", "ggml-org/llama.cpp"), info.get("tag", "latest")
         patterns = (info.get("assets") or {}).get(key)
+        if not patterns:  # llama.cpp stopped publishing this kind (Intel Macs after b13171)
+            raise EngineError("The built-in engine isn't available for this computer: llama.cpp no longer publishes it "
+                              "for this kind of computer. Use an engine you install yourself, such as Ollama or LM "
+                              "Studio, or an online AI service instead (Settings, AI engine).")
         patterns = list(patterns) if isinstance(patterns, list) else [patterns]
         cuda = "cuda" in key
         rel, assets = _find_assets(repo, tag, patterns)
@@ -1015,6 +1058,8 @@ class Bundled:
         info = catalog().get("llama_cpp") or {}
         key = self._build_key(self._gpu())
         patterns = (info.get("assets") or {}).get(key)
+        if not patterns:  # no build of this kind any more: the one installed is kept, and nothing is offered
+            return None
         size = None
         try:
             _rel, assets = _find_assets(info.get("repo", "ggml-org/llama.cpp"), tag,
@@ -1081,8 +1126,9 @@ class Bundled:
         model = next((m for m in catalog()["models"] if m["id"] == model_id), None)
         if model and self.model_id == model_id:
             self.stop()
-        if model and os.path.exists(self.model_path(model)):
-            os.remove(self.model_path(model))
+        for _path, name in model_files(model) if model else []:
+            if os.path.exists(os.path.join(self.models_dir, name)):
+                os.remove(os.path.join(self.models_dir, name))
 
     # ----- running -----
     def start(self, model_id, context=32768):
@@ -1095,7 +1141,7 @@ class Bundled:
             server = self.server_path()
             if not model:
                 raise EngineError("No model is chosen for the built-in engine yet. Open Settings to choose one.")
-            if not os.path.exists(self.model_path(model)):
+            if not self.has_model(model):
                 # the page offers the download under this (app.js, `error`): keep "isn't downloaded yet"
                 raise EngineError(f"{model['name']}, the model chosen in Settings, isn't downloaded yet "
                                   f"({model.get('size_gb', '?')} GB).")
@@ -1134,6 +1180,8 @@ class Bundled:
         cmd = [server, "-m", self.model_path(model), "--host", "127.0.0.1", "--port", str(self.port),
                "--jinja", "-c", str(ctx), "--alias", model["id"],
                "-lv", "4"]  # from b13171, "offloaded N/M layers to GPU" (_offloaded) is logged only at level 4
+        if model.get("draft"):  # a small model that writes ahead, which the big one checks: the same answer, faster
+            cmd += ["-md", os.path.join(self.models_dir, model["draft"])]
         cmd += model.get("args", [])
         flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
         _trim_log(self.log_path)
@@ -1272,12 +1320,14 @@ def _find_assets(repo, tag, patterns):
 
 def _offloaded(log_path, start):
     """How many of the model's layers llama.cpp put on the graphics card, from its log ("offloaded 49/49 layers to
-    GPU"): [on the card, of all], or None when it didn't say (an older or newer build words it differently)."""
+    GPU"): [on the card, of all], or None when it didn't say (an older or newer build words it differently). A draft
+    model logs a line of its own after the model's; it has far fewer layers, so the line with the most is the model's."""
     try:
         with open(log_path, "rb") as f:
             f.seek(start)
-            found = re.findall(rb"offloaded (\d+)/(\d+) layers to GPU", f.read())
-        return [int(found[-1][0]), int(found[-1][1])] if found else None
+            found = [(int(on), int(of)) for on, of in re.findall(rb"offloaded (\d+)/(\d+) layers to GPU", f.read())]
+        most = max((of for _on, of in found), default=0)
+        return next(([on, of] for on, of in reversed(found) if of == most), None)
     except OSError:
         return None
 

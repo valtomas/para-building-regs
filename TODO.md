@@ -110,8 +110,8 @@ The checks below were left open at 0.2.0. Delete this file when it's empty.
 
 ## Known and left
 
-- **Nemotron 3.5 Super (120B)** isn't listed: its GGUF comes in three parts (87 GB at Q4) and the engine downloads
-  one file a model. On the workstation the graphics side can address 66 GB, so part of it would run on the
+- **Nemotron 3.5 Super (120B)** isn't listed: its GGUF is 87 GB at Q4 (in three parts, which the engine can
+  download from 0.2.14). On the workstation the graphics side can address 66 GB, so part of it would run on the
   processor.
 - **A Mac's memory**: `engine.recommend` treats a Mac's memory as shared with its graphics, so it goes by system
   memory (no card is counted). A 32 GB Mac may be suggested a model that is too big to run comfortably. The memory check
