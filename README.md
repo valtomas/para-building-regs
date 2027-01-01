@@ -192,6 +192,8 @@ python3 tests/test_app.py
 - `para/server.py` serves the page on 127.0.0.1 and opens it in a window (pywebview).
 - `para/updater.py` updates the app itself, in the way it was installed.
 - Releases are built by [.github/workflows/release.yml](.github/workflows/release.yml): push a tag like `v0.1.0`.
+  If gov.uk or legislation.gov.uk is down and nothing in `library/` has changed since the last release, run the
+  workflow by hand on the tag with "use the latest release's library" ticked.
 
 Your settings, chats and the index of your files are kept in `~/Library/Application Support/Para`
 (Mac), `%LOCALAPPDATA%\Para` (Windows) or `~/.local/share/para` (Linux). Your

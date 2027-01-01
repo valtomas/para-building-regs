@@ -12,6 +12,10 @@ on:
         description: "Publish the library even if the check finds documents missing or much smaller (only after checking the changes are genuine)"
         type: boolean
         default: false
+      use_published_library:
+        description: "Don't build the library: use the latest release's (when gov.uk or legislation.gov.uk is down, and nothing in library/ has changed since that release). Run it on the tag to release"
+        type: boolean
+        default: false
   schedule:
     - cron: "17 4 * * 1"   # Mondays: rebuild the library so new editions of the documents are picked up
 
@@ -39,7 +43,19 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pip install pypdf pillow
-      - run: python library/build.py --release
+      - if: ${{ !inputs.use_published_library }}
+        run: python library/build.py --release
+      - name: Use the published library instead
+        # Only when a person asks for it: the next weekly build picks up any document changed since.
+        if: ${{ inputs.use_published_library }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p library/dist
+          gh release download --repo "$GITHUB_REPOSITORY" -p regs.sqlite.gz -p library.json -D library/dist
+          gunzip -k library/dist/regs.sqlite.gz
+          echo "$(jq -r .sha256 library/dist/library.json)  library/dist/regs.sqlite" | sha256sum -c -
+          echo "Not built: this is the published library, edition $(jq -r .version library/dist/library.json)." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check against the published library
         # Stops a broken library (a document missing, or much smaller than last time) reaching installed apps.
         # The failed run emails you; the report is on the run's summary page.
@@ -57,6 +73,7 @@ jobs:
       - name: Keep the published edition if nothing differs
         # A rebuild from unchanged documents keeps the published library's date, so installed apps aren't offered
         # "a newer library" that holds the same words and images.
+        if: ${{ !inputs.use_published_library }}
         run: |
           if [ -f previous/regs.sqlite ]; then
             python library/edition.py library/dist/regs.sqlite previous/regs.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
